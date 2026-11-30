@@ -7,7 +7,7 @@
  * Naikkan CURRENT_VERSION setiap kali perlu paksa reset semua user.
  */
 
-const CURRENT_VERSION = 2; // naikkan angka ini untuk paksa reset ulang
+const CURRENT_VERSION = 3; // naikkan angka ini untuk paksa reset ulang
 const VERSION_KEY = 'sakukoeh.data_version';
 
 const ALL_KEYS = [
@@ -25,8 +25,7 @@ const ALL_KEYS = [
   'sakukita.umkm.stock',
   'sakukita.umkm.debts',
   'sakukita.umkm.hpp',
-  'sakukita.umkm.hpp_studio',
-  // Pelajar
+  'sakukita.umkm.hpp_studio',  // Pelajar
   'sakukita.pelajar.allowance_day',
   'sakukita.pelajar.splitbill',
   // Keluarga

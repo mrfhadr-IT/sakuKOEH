@@ -28,11 +28,7 @@ export interface HouseholdMember {
   badgeColor: string;
 }
 
-const DEFAULT_MEMBERS: HouseholdMember[] = [
-  { id: 'm-1', name: 'Ayah', role: 'Admin Utama', badgeColor: 'bg-gray-900 text-white' },
-  { id: 'm-2', name: 'Ibu', role: 'Keuangan & Belanja', badgeColor: 'bg-emerald-600 text-white' },
-  { id: 'm-3', name: 'Anak', role: 'Uang Saku & SPP', badgeColor: 'bg-amber-600 text-white' },
-];
+const DEFAULT_MEMBERS: HouseholdMember[] = [];
 
 interface RumahTanggaOverviewSuiteProps {
   alok: number;

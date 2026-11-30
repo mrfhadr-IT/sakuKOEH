@@ -26,18 +26,9 @@ interface UmkmHppStudioProps {
   onUpdateMenuPricing: (menuId: string, newPrice: number, newHpp: number) => void;
 }
 
-const DEFAULT_DIRECT_MATERIALS: BomRow[] = [
-  { id: 'dm-1', name: 'Biji Kopi Arabika Gayo (18g)', qtyLabel: '18 gram', cost: 4320 },
-  { id: 'dm-2', name: 'Susu Fresh Milk Pasteurisasi', qtyLabel: '125 ml', cost: 4125 },
-  { id: 'dm-3', name: 'Sirup Gula Aren Organik', qtyLabel: '20 ml', cost: 1420 },
-  { id: 'dm-4', name: 'Es Batu Kristal Higienis', qtyLabel: '120 gram', cost: 400 },
-];
+const DEFAULT_DIRECT_MATERIALS: BomRow[] = [];
 
-const DEFAULT_PACKAGING: BomRow[] = [
-  { id: 'pk-1', name: 'Cup Plastik 16oz + Logo', qtyLabel: '1 pcs', cost: 850 },
-  { id: 'pk-2', name: 'Lid Sealer / Tutup Cup', qtyLabel: '1 pcs', cost: 350 },
-  { id: 'pk-3', name: 'Sedotan & Paper Bag', qtyLabel: '1 set', cost: 450 },
-];
+const DEFAULT_PACKAGING: BomRow[] = [];
 
 export default function UmkmHppStudio({ menus, onUpdateMenuPricing }: UmkmHppStudioProps) {
   const [selectedMenuId, setSelectedMenuId] = useState<string>(menus[0]?.id || '');

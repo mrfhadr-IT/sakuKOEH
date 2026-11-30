@@ -55,25 +55,25 @@ export interface Transaction {
 
 const DEFAULT_CATS: Record<AppCategory, Category[]> = {
   umkm: [
-    { id: 'bahan', n: 'Bahan Baku', s: 'Stok & Supplier', ic: '📦', b: 3000000, c: '#059669' },
-    { id: 'operasional', n: 'Operasional', s: 'Listrik, Gas & Sewa', ic: '⚡', b: 1500000, c: '#0d9488' },
-    { id: 'gaji', n: 'Gaji Karyawan', s: 'Upah & Lembur', ic: '👥', b: 2500000, c: '#0284c7' },
-    { id: 'marketing', n: 'Promosi & Iklan', s: 'Sosmed & Kemasan', ic: '📣', b: 500000, c: '#7c3aed' },
-    { id: 'lain_umkm', n: 'Lain-lain Usaha', s: 'Biaya Tak Terduga', ic: '🧾', b: 500000, c: '#64748b' },
+    { id: 'bahan', n: 'Bahan Baku', s: 'Stok & Supplier', ic: '📦', b: 0, c: '#059669' },
+    { id: 'operasional', n: 'Operasional', s: 'Listrik, Gas & Sewa', ic: '⚡', b: 0, c: '#0d9488' },
+    { id: 'gaji', n: 'Gaji Karyawan', s: 'Upah & Lembur', ic: '👥', b: 0, c: '#0284c7' },
+    { id: 'marketing', n: 'Promosi & Iklan', s: 'Sosmed & Kemasan', ic: '📣', b: 0, c: '#7c3aed' },
+    { id: 'lain_umkm', n: 'Lain-lain Usaha', s: 'Biaya Tak Terduga', ic: '🧾', b: 0, c: '#64748b' },
   ],
   pelajar: [
-    { id: 'makan', n: 'Makan', s: 'Kantin & Kost', ic: '🍴', b: 900000, c: '#c97a00' },
-    { id: 'jajan', n: 'Jajan & Kafe', s: 'Kopi & Cemilan', ic: '☕', b: 300000, c: '#e09900' },
-    { id: 'kuliah', n: 'Kuliah', s: 'Fotokopi & Modul', ic: '📘', b: 250000, c: '#4f7ba3' },
-    { id: 'transport', n: 'Transport', s: 'KRL & Ojol', ic: '🚆', b: 350000, c: '#1fa982' },
-    { id: 'belanja', n: 'Belanja', s: 'Skincare & Kos', ic: '🛍', b: 300000, c: '#5b7a99' },
+    { id: 'makan', n: 'Makan', s: 'Kantin & Kost', ic: '🍴', b: 0, c: '#c97a00' },
+    { id: 'jajan', n: 'Jajan & Kafe', s: 'Kopi & Cemilan', ic: '☕', b: 0, c: '#e09900' },
+    { id: 'kuliah', n: 'Kuliah', s: 'Fotokopi & Modul', ic: '📘', b: 0, c: '#4f7ba3' },
+    { id: 'transport', n: 'Transport', s: 'KRL & Ojol', ic: '🚆', b: 0, c: '#1fa982' },
+    { id: 'belanja', n: 'Belanja', s: 'Skincare & Kos', ic: '🛍', b: 0, c: '#5b7a99' },
   ],
   keluarga: [
-    { id: 'dapur', n: 'Belanja Dapur', s: 'Sembako & Masak', ic: '🛒', b: 2500000, c: '#d97706' },
-    { id: 'tagihan', n: 'Tagihan Rutin', s: 'Listrik, Air & WiFi', ic: '💡', b: 1200000, c: '#ea580c' },
-    { id: 'sekolah', n: 'Pendidikan Anak', s: 'SPP & Perlengkapan', ic: '🎒', b: 1500000, c: '#2563eb' },
-    { id: 'kesehatan', n: 'Kesehatan', s: 'Obat & Asuransi', ic: '🏥', b: 600000, c: '#dc2626' },
-    { id: 'keluarga_lain', n: 'Rekreasi & Lainnya', s: 'Akhir Pekan', ic: '🏡', b: 700000, c: '#65a30d' },
+    { id: 'dapur', n: 'Belanja Dapur', s: 'Sembako & Masak', ic: '🛒', b: 0, c: '#d97706' },
+    { id: 'tagihan', n: 'Tagihan Rutin', s: 'Listrik, Air & WiFi', ic: '💡', b: 0, c: '#ea580c' },
+    { id: 'sekolah', n: 'Pendidikan Anak', s: 'SPP & Perlengkapan', ic: '🎒', b: 0, c: '#2563eb' },
+    { id: 'kesehatan', n: 'Kesehatan', s: 'Obat & Asuransi', ic: '🏥', b: 0, c: '#dc2626' },
+    { id: 'keluarga_lain', n: 'Rekreasi & Lainnya', s: 'Akhir Pekan', ic: '🏡', b: 0, c: '#65a30d' },
   ],
 };
 

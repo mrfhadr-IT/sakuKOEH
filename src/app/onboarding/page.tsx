@@ -16,6 +16,43 @@ import type { AppCategory } from '@/types/database';
 
 type OnboardingData = OnboardingUmkm | OnboardingPelajar | OnboardingKeluarga;
 
+// ── Komponen input Rupiah dengan prefix Rp dan pemisah titik ──────────────────
+function RupiahInput({
+  value,
+  onChange,
+  placeholder,
+  required,
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+  required?: boolean;
+}) {
+  const formatted = value ? Number(value.replace(/\D/g, '')).toLocaleString('id-ID') : '';
+
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.value.replace(/\D/g, '');
+    onChange(raw);
+  };
+
+  return (
+    <div className="flex items-center border border-gray-200 rounded-xl overflow-hidden focus-within:ring-2 focus-within:ring-emerald-500 focus-within:border-transparent bg-white">
+      <span className="px-3 py-2.5 text-sm font-semibold text-gray-500 bg-gray-50 border-r border-gray-200 select-none">
+        Rp
+      </span>
+      <input
+        type="text"
+        inputMode="numeric"
+        value={formatted}
+        onChange={handleChange}
+        placeholder={placeholder ?? '0'}
+        required={required}
+        className="flex-1 px-3 py-2.5 text-sm text-gray-900 outline-none bg-white"
+      />
+    </div>
+  );
+}
+
 export default function OnboardingPageWrapper() {
   return (
     <Suspense fallback={<div className="min-h-screen flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-emerald-500" /></div>}>
@@ -151,7 +188,7 @@ function OnboardingPage() {
 
 // ── Sub-form UMKM ──
 function UmkmStepForm({ step, form, onNext, onFinish }: { step: number; form: ReturnType<typeof useForm<OnboardingUmkm>>; onNext: () => void; onFinish: () => void }) {
-  const { register, trigger, formState: { errors } } = form;
+  const { register, setValue, watch, trigger, formState: { errors } } = form;
   const handleNext = async () => {
     const fields: (keyof OnboardingUmkm)[][] = [['business_type'], ['monthly_revenue_estimate'], ['product_count']];
     const valid = await trigger(fields[step]);
@@ -168,8 +205,13 @@ function UmkmStepForm({ step, form, onNext, onFinish }: { step: number; form: Re
       )}
       {step === 1 && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Estimasi Omzet per Bulan (Rp)</label>
-          <input type="number" min="0" placeholder="Contoh: 5000000" className="input-field" {...register('monthly_revenue_estimate')} />
+          <label className="block text-sm font-medium text-gray-700 mb-1">Estimasi Omzet per Bulan</label>
+          <RupiahInput
+            value={String(watch('monthly_revenue_estimate') ?? '')}
+            onChange={(val) => setValue('monthly_revenue_estimate', Number(val) as never)}
+            placeholder="5.000.000"
+            required
+          />
           <p className="mt-1 text-xs text-gray-400">Perkiraan saja, bisa diubah nanti</p>
         </div>
       )}
@@ -186,7 +228,7 @@ function UmkmStepForm({ step, form, onNext, onFinish }: { step: number; form: Re
 
 // ── Sub-form Pelajar ──
 function PelajarStepForm({ step, form, onNext, onFinish }: { step: number; form: ReturnType<typeof useForm<OnboardingPelajar>>; onNext: () => void; onFinish: () => void }) {
-  const { register, trigger, formState: { errors } } = form;
+  const { register, setValue, watch, trigger, formState: { errors } } = form;
   const handleNext = async () => {
     const fields: (keyof OnboardingPelajar)[][] = [['monthly_allowance'], ['boarding_cost'], ['savings_target', 'allowance_day']];
     const valid = await trigger(fields[step]);
@@ -196,22 +238,35 @@ function PelajarStepForm({ step, form, onNext, onFinish }: { step: number; form:
     <div className="space-y-4">
       {step === 0 && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Uang Saku / Kiriman Bulanan (Rp)</label>
-          <input type="number" min="1" placeholder="Contoh: 1500000" className="input-field" {...register('monthly_allowance')} />
+          <label className="block text-sm font-medium text-gray-700 mb-1">Uang Saku / Kiriman Bulanan</label>
+          <RupiahInput
+            value={String(watch('monthly_allowance') ?? '')}
+            onChange={(val) => setValue('monthly_allowance', Number(val) as never)}
+            placeholder="1.500.000"
+            required
+          />
           {errors.monthly_allowance && <p className="mt-1 text-xs text-red-600">{errors.monthly_allowance.message}</p>}
         </div>
       )}
       {step === 1 && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Biaya Kos / Kontrakan per Bulan (Rp)</label>
-          <input type="number" min="0" placeholder="Contoh: 500000 (isi 0 jika tidak ada)" className="input-field" {...register('boarding_cost')} />
+          <label className="block text-sm font-medium text-gray-700 mb-1">Biaya Kos / Kontrakan per Bulan</label>
+          <RupiahInput
+            value={String(watch('boarding_cost') ?? '')}
+            onChange={(val) => setValue('boarding_cost', Number(val) as never)}
+            placeholder="500.000 (isi 0 jika tidak ada)"
+          />
         </div>
       )}
       {step === 2 && (
         <div className="space-y-3">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Target Tabungan (Rp)</label>
-            <input type="number" min="0" placeholder="Contoh: 500000 (isi 0 jika belum ada target)" className="input-field" {...register('savings_target')} />
+            <label className="block text-sm font-medium text-gray-700 mb-1">Target Tabungan</label>
+            <RupiahInput
+              value={String(watch('savings_target') ?? '')}
+              onChange={(val) => setValue('savings_target', Number(val) as never)}
+              placeholder="500.000 (isi 0 jika belum ada)"
+            />
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Tanggal Kiriman Berikutnya</label>
@@ -228,7 +283,7 @@ function PelajarStepForm({ step, form, onNext, onFinish }: { step: number; form:
 
 // ── Sub-form Keluarga ──
 function KeluargaStepForm({ step, form, onNext, onFinish }: { step: number; form: ReturnType<typeof useForm<OnboardingKeluarga>>; onNext: () => void; onFinish: () => void }) {
-  const { register, trigger, formState: { errors } } = form;
+  const { register, setValue, watch, trigger, formState: { errors } } = form;
   const handleNext = async () => {
     const fields: (keyof OnboardingKeluarga)[][] = [['member_count'], ['monthly_income'], ['children_count', 'school_cost']];
     const valid = await trigger(fields[step]);
@@ -245,8 +300,13 @@ function KeluargaStepForm({ step, form, onNext, onFinish }: { step: number; form
       )}
       {step === 1 && (
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Total Penghasilan Keluarga per Bulan (Rp)</label>
-          <input type="number" min="1" placeholder="Contoh: 8000000" className="input-field" {...register('monthly_income')} />
+          <label className="block text-sm font-medium text-gray-700 mb-1">Total Penghasilan Keluarga per Bulan</label>
+          <RupiahInput
+            value={String(watch('monthly_income') ?? '')}
+            onChange={(val) => setValue('monthly_income', Number(val) as never)}
+            placeholder="8.000.000"
+            required
+          />
           <p className="mt-1 text-xs text-gray-400">Gabungkan semua sumber penghasilan keluarga</p>
           {errors.monthly_income && <p className="mt-1 text-xs text-red-600">{errors.monthly_income.message}</p>}
         </div>
@@ -258,8 +318,12 @@ function KeluargaStepForm({ step, form, onNext, onFinish }: { step: number; form
             <input type="number" min="0" max="20" placeholder="Contoh: 2 (isi 0 jika belum punya anak)" className="input-field" {...register('children_count')} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Perkiraan Biaya Sekolah per Bulan (Rp)</label>
-            <input type="number" min="0" placeholder="Contoh: 1500000 (total semua anak)" className="input-field" {...register('school_cost')} />
+            <label className="block text-sm font-medium text-gray-700 mb-1">Perkiraan Biaya Sekolah per Bulan</label>
+            <RupiahInput
+              value={String(watch('school_cost') ?? '')}
+              onChange={(val) => setValue('school_cost', Number(val) as never)}
+              placeholder="1.500.000 (total semua anak)"
+            />
           </div>
         </div>
       )}

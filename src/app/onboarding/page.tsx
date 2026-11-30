@@ -129,6 +129,8 @@ function OnboardingPage() {
         await addWallet(user.uid, { ...w, balance: 0, app_category: category });
       }
 
+      // Simpan ke localStorage agar dashboard redirect langsung tanpa roundtrip Firestore
+      localStorage.setItem('sakukita.active_category', category);
       router.push('/dashboard');
     } catch {
       setError('Gagal menyimpan data. Coba lagi.');

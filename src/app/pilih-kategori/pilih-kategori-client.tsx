@@ -103,6 +103,7 @@ export default function PilihKategoriClient({ ownedCategories, localMode = false
 
     if (localOwned.includes(selected)) {
       await updateUserProfile(user.uid, { active_category: selected });
+      localStorage.setItem('sakukita.active_category', selected);
       router.push(targetRoute);
       return;
     }
@@ -110,6 +111,7 @@ export default function PilihKategoriClient({ ownedCategories, localMode = false
     try {
       await upsertUserCategory(user.uid, selected, { onboarding_completed: false });
       await updateUserProfile(user.uid, { active_category: selected });
+      localStorage.setItem('sakukita.active_category', selected);
       router.push(`/onboarding?category=${selected}`);
     } catch {
       setError('Gagal menyimpan pilihan. Coba lagi.');

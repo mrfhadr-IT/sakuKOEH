@@ -13,7 +13,6 @@ interface Props {
 
 export default function ProfileActions({ userId, initialName }: Props) {
   const router = useRouter();
-  const supabase = createClient();
   const [name, setName] = useState(initialName);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);

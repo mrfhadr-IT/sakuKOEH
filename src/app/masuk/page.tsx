@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -7,17 +7,38 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema, type LoginFormData } from '@/lib/schemas';
 import { signInWithEmail, signInWithGoogle } from '@/lib/firebase/auth';
 import { useAuth } from '@/lib/firebase/AuthContext';
-import { useEffect } from 'react';
+import { getUserProfile } from '@/lib/firebase/db';
 import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+
+async function redirectAfterLogin(uid: string, router: ReturnType<typeof useRouter>) {
+  try {
+    const local = localStorage.getItem('sakukita.active_category');
+    if (local === 'umkm' || local === 'pelajar' || local === 'keluarga') {
+      router.replace('/dashboard');
+      return;
+    }
+    const profile = await getUserProfile(uid);
+    if (profile?.active_category) {
+      localStorage.setItem('sakukita.active_category', profile.active_category);
+      router.replace('/dashboard');
+    } else {
+      router.replace('/pilih-kategori');
+    }
+  } catch {
+    router.replace('/dashboard');
+  }
+}
 
 export default function MasukPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
 
-  // Kalau sudah login, langsung ke dashboard
+  // Kalau sudah login, cek kategori lalu redirect
   useEffect(() => {
-    if (!authLoading && user) router.replace('/dashboard');
+    if (authLoading || !user) return;
+    redirectAfterLogin(user.uid, router);
   }, [user, authLoading, router]);
+
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -28,8 +49,8 @@ export default function MasukPage() {
   const onSubmit = async (data: LoginFormData) => {
     setAuthError(null);
     try {
-      await signInWithEmail(data.email, data.password);
-      router.push('/dashboard');
+      const firebaseUser = await signInWithEmail(data.email, data.password);
+      await redirectAfterLogin(firebaseUser.uid, router);
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code ?? '';
       setAuthError(
@@ -44,13 +65,21 @@ export default function MasukPage() {
     setIsGoogleLoading(true);
     setAuthError(null);
     try {
-      await signInWithGoogle();
-      router.push('/dashboard');
+      const firebaseUser = await signInWithGoogle();
+      await redirectAfterLogin(firebaseUser.uid, router);
     } catch {
       setAuthError('Gagal masuk dengan Google. Coba lagi.');
       setIsGoogleLoading(false);
     }
   };
+
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 py-12">
@@ -61,11 +90,8 @@ export default function MasukPage() {
           <p className="text-sm text-gray-500 mt-1">Masuk untuk melanjutkan</p>
         </div>
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
-          {/* Google Button */}
           <button
-            type="button"
-            onClick={handleGoogleLogin}
-            disabled={isGoogleLoading || isSubmitting}
+            type="button" onClick={handleGoogleLogin} disabled={isGoogleLoading || isSubmitting}
             className="w-full flex items-center justify-center gap-3 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mb-4"
           >
             {isGoogleLoading ? (
@@ -87,25 +113,18 @@ export default function MasukPage() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="email">Alamat Email</label>
-              <input
-                id="email" type="email" autoComplete="email" placeholder="nama@email.com"
+              <input id="email" type="email" autoComplete="email" placeholder="nama@email.com"
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                {...register('email')}
-              />
+                {...register('email')} />
               {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="password">Kata Sandi</label>
               <div className="relative">
-                <input
-                  id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Min. 8 karakter"
+                <input id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Min. 8 karakter"
                   className="w-full px-3 py-2.5 pr-10 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-                  {...register('password')}
-                />
-                <button
-                  type="button" onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                >
+                  {...register('password')} />
+                <button type="button" onClick={() => setShowPassword((v) => !v)} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
@@ -117,10 +136,8 @@ export default function MasukPage() {
                 {authError}
               </div>
             )}
-            <button
-              type="submit" disabled={isSubmitting || isGoogleLoading}
-              className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-            >
+            <button type="submit" disabled={isSubmitting || isGoogleLoading}
+              className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
               Masuk
             </button>

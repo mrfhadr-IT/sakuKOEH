@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
@@ -7,16 +7,42 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { RegisterSchema, type RegisterFormData } from '@/lib/schemas';
 import { signUpWithEmail, signInWithGoogle } from '@/lib/firebase/auth';
 import { useAuth } from '@/lib/firebase/AuthContext';
-import { useEffect } from 'react';
+import { getUserProfile } from '@/lib/firebase/db';
 import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function DaftarPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
 
+  // Kalau sudah login — cek punya kategori atau belum
   useEffect(() => {
-    if (!authLoading && user) router.replace('/pilih-kategori');
+    if (authLoading || !user) return;
+
+    async function checkAndRedirect() {
+      try {
+        // Cek localStorage dulu
+        const local = localStorage.getItem('sakukita.active_category');
+        if (local === 'umkm' || local === 'pelajar' || local === 'keluarga') {
+          router.replace('/dashboard');
+          return;
+        }
+        // Cek Firestore
+        const profile = await getUserProfile(user!.uid);
+        if (profile?.active_category) {
+          localStorage.setItem('sakukita.active_category', profile.active_category);
+          router.replace('/dashboard');
+        } else {
+          // User baru — belum pilih kategori
+          router.replace('/pilih-kategori');
+        }
+      } catch {
+        router.replace('/pilih-kategori');
+      }
+    }
+
+    checkAndRedirect();
   }, [user, authLoading, router]);
+
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
@@ -28,6 +54,7 @@ export default function DaftarPage() {
     setAuthError(null);
     try {
       await signUpWithEmail(data.email, data.password, data.full_name);
+      // User baru — belum punya kategori, langsung ke pilih-kategori
       router.push('/pilih-kategori');
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code ?? '';
@@ -43,13 +70,29 @@ export default function DaftarPage() {
     setIsGoogleLoading(true);
     setAuthError(null);
     try {
-      await signInWithGoogle();
-      router.push('/pilih-kategori');
+      const firebaseUser = await signInWithGoogle();
+      // Cek apakah user ini sudah punya kategori (login ulang vs baru daftar)
+      const profile = await getUserProfile(firebaseUser.uid);
+      if (profile?.active_category) {
+        localStorage.setItem('sakukita.active_category', profile.active_category);
+        router.push('/dashboard');
+      } else {
+        router.push('/pilih-kategori');
+      }
     } catch {
       setAuthError('Gagal daftar dengan Google. Coba lagi.');
       setIsGoogleLoading(false);
     }
   };
+
+  // Tampilkan loading saat cek auth
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 py-12">

@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, ArrowLeftRight, Loader2, X } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { addWallet, addTransaction } from '@/lib/firebase/db';
 import type { AppCategory, WalletType } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import { formatRupiah } from '@/lib/finance/format';
@@ -22,20 +22,16 @@ interface Props {
 
 export default function WalletActions({ userId, activeCategory, wallets }: Props) {
   const router = useRouter();
-  const supabase = createClient();
   const config = getCategoryConfig(activeCategory);
 
   const [mode, setMode] = useState<'add' | 'transfer' | null>(null);
   const [name, setName] = useState('');
   const [type, setType] = useState<WalletType>('cash');
   const [balance, setBalance] = useState('0');
-
-  // Transfer state
   const [fromId, setFromId] = useState(wallets[0]?.id ?? '');
   const [toId, setToId] = useState(wallets[1]?.id ?? '');
   const [amount, setAmount] = useState('');
   const [note, setNote] = useState('');
-
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -44,19 +40,19 @@ export default function WalletActions({ userId, activeCategory, wallets }: Props
     setError(null);
     if (!name.trim()) { setError('Nama dompet wajib diisi.'); return; }
     setLoading(true);
-    const { error: err } = await supabase.from('wallets').insert({
-      user_id: userId,
-      app_category: activeCategory,
-      name: name.trim(),
-      type,
-      balance: parseInt(balance, 10) || 0,
-    });
-    setLoading(false);
-    if (err) { setError('Gagal menambah dompet.'); return; }
-    setMode(null);
-    setName('');
-    setBalance('0');
-    router.refresh();
+    try {
+      await addWallet(userId, {
+        name: name.trim(), type,
+        balance: parseInt(balance, 10) || 0,
+        app_category: activeCategory,
+      });
+      setMode(null); setName(''); setBalance('0');
+      router.refresh();
+    } catch {
+      setError('Gagal menambah dompet.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleTransfer = async (e: React.FormEvent) => {
@@ -66,42 +62,36 @@ export default function WalletActions({ userId, activeCategory, wallets }: Props
     if (!parsed || parsed <= 0) { setError('Nominal transfer harus lebih dari 0.'); return; }
     if (!fromId || !toId || fromId === toId) { setError('Pilih dompet asal dan tujuan yang berbeda.'); return; }
     setLoading(true);
-    const { error: err } = await supabase.rpc('create_transaction_and_update_wallet', {
-      p_user_id: userId,
-      p_app_category: activeCategory,
-      p_wallet_id: fromId,
-      p_to_wallet_id: toId,
-      p_category_id: null,
-      p_type: 'transfer',
-      p_amount: parsed,
-      p_transaction_date: new Date().toISOString().slice(0, 10),
-      p_note: note.trim() || 'Transfer antar dompet',
-      p_receipt_path: null,
-    });
-    setLoading(false);
-    if (err) { setError(err.message || 'Gagal melakukan transfer.'); return; }
-    setMode(null);
-    setAmount('');
-    setNote('');
-    router.refresh();
+    try {
+      await addTransaction(userId, {
+        type: 'transfer',
+        amount: parsed,
+        note: note.trim() || 'Transfer antar dompet',
+        category_id: null,
+        wallet_id: fromId,
+        to_wallet_id: toId,
+        app_category: activeCategory,
+        transaction_date: new Date().toISOString().slice(0, 10),
+      });
+      setMode(null); setAmount(''); setNote('');
+      router.refresh();
+    } catch {
+      setError('Gagal melakukan transfer.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
     <>
       <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => { setError(null); setMode('add'); }}
-          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white rounded-xl ${config.accentColor} hover:opacity-95`}
-        >
+        <button type="button" onClick={() => { setError(null); setMode('add'); }}
+          className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white rounded-xl ${config.accentColor} hover:opacity-95`}>
           <Plus className="w-3.5 h-3.5" /> Tambah Dompet
         </button>
         {wallets.length >= 2 && (
-          <button
-            type="button"
-            onClick={() => { setError(null); setFromId(wallets[0].id); setToId(wallets[1].id); setMode('transfer'); }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50"
-          >
+          <button type="button" onClick={() => { setError(null); setFromId(wallets[0].id); setToId(wallets[1].id); setMode('transfer'); }}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50">
             <ArrowLeftRight className="w-3.5 h-3.5" /> Transfer
           </button>
         )}
@@ -160,11 +150,11 @@ export default function WalletActions({ userId, activeCategory, wallets }: Props
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Nominal Transfer (Rp)</label>
-                  <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Contoh: 250000" className="input-field" required />
+                  <input type="number" min="1" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="250000" className="input-field" required />
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">Catatan (opsional)</label>
-                  <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Contoh: Tarik tunai" className="input-field" />
+                  <input type="text" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Tarik tunai" className="input-field" />
                 </div>
                 {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
                 <button type="submit" disabled={loading} className={`w-full flex items-center justify-center gap-2 py-2.5 ${config.accentColor} text-white font-semibold rounded-xl`}>

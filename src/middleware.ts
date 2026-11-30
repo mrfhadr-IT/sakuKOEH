@@ -1,8 +1,13 @@
-import { type NextRequest } from 'next/server';
-import { updateSession } from '@/lib/supabase/middleware';
+/**
+ * Middleware Next.js — proteksi rute tanpa Supabase.
+ * Firebase Auth berjalan di client-side, jadi middleware ini hanya
+ * meneruskan semua request. Proteksi rute dilakukan di masing-masing
+ * halaman lewat useAuth() hook.
+ */
+import { type NextRequest, NextResponse } from 'next/server';
 
-export async function middleware(request: NextRequest) {
-  return await updateSession(request);
+export function middleware(request: NextRequest) {
+  return NextResponse.next({ request });
 }
 
 export const config = {

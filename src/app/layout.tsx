@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import AiChatWidget from '@/components/AiChatWidget';
+import { AuthProvider } from '@/lib/firebase/AuthContext';
 
 export const metadata: Metadata = {
   title: { default: 'sakuKOEH', template: '%s | sakuKOEH' },
@@ -21,8 +22,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="id" suppressHydrationWarning>
       <body className="font-sans" suppressHydrationWarning>
-        {children}
-        <AiChatWidget />
+        <AuthProvider>
+          {children}
+          <AiChatWidget />
+        </AuthProvider>
       </body>
     </html>
   );

@@ -3,17 +3,16 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Minus } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { updateMaterial } from '@/lib/firebase/db';
 
-export function StockAdjustButtons({ materialId, currentQty }: { materialId: string; currentQty: number }) {
+export function StockAdjustButtons({ userId, materialId, currentQty }: { userId: string; materialId: string; currentQty: number }) {
   const router = useRouter();
-  const supabase = createClient();
   const [busy, setBusy] = useState(false);
 
   const adjust = async (delta: number) => {
     const next = Math.max(0, currentQty + delta);
     setBusy(true);
-    await supabase.from('materials').update({ stock_qty: next }).eq('id', materialId);
+    await updateMaterial(userId, materialId, { stock_qty: next });
     setBusy(false);
     router.refresh();
   };

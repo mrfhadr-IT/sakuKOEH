@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TrendingUp, GraduationCap, Home, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { upsertUserCategory, addWallet, updateUserProfile } from '@/lib/firebase/db';
+import { getCurrentUser } from '@/lib/firebase/auth';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import type { AppCategory } from '@/types/database';
 
@@ -91,28 +92,26 @@ export default function PilihKategoriClient({ ownedCategories, localMode = false
       return;
     }
 
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) {
       router.push('/masuk');
       return;
     }
 
     if (localOwned.includes(selected)) {
-      await supabase.from('profiles').update({ active_category: selected }).eq('id', user.id);
+      await updateUserProfile(user.uid, { active_category: selected });
       router.push(targetRoute);
       return;
     }
 
-    const { error: catError } = await supabase.from('user_categories').insert({ user_id: user.id, category: selected });
-    if (catError) {
+    try {
+      await upsertUserCategory(user.uid, selected, { onboarding_completed: false });
+      await updateUserProfile(user.uid, { active_category: selected });
+      router.push(`/onboarding?category=${selected}`);
+    } catch {
       setError('Gagal menyimpan pilihan. Coba lagi.');
       setLoading(false);
-      return;
     }
-
-    await supabase.from('profiles').update({ active_category: selected }).eq('id', user.id);
-    router.push(`/onboarding?category=${selected}`);
   };
 
   return (

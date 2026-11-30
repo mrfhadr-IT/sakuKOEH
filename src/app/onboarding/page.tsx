@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { createClient } from '@/lib/supabase/client';
+import { getCurrentUser } from '@/lib/firebase/auth';
+import { upsertUserCategory, addWallet } from '@/lib/firebase/db';
 import { Loader2, ChevronRight } from 'lucide-react';
 import {
   OnboardingUmkmSchema, type OnboardingUmkm,
@@ -64,28 +65,22 @@ function OnboardingPage() {
   const handleFinish = async (data: OnboardingData) => {
     setLoading(true);
     setError(null);
-    const supabase = createClient();
-    const { data: { user } } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
     if (!user) { router.push('/masuk'); return; }
 
-    // Simpan onboarding_data
-    const { error: updateError } = await supabase
-      .from('user_categories')
-      .update({ onboarding_completed: true, onboarding_data: data })
-      .eq('user_id', user.id)
-      .eq('category', category);
+    await upsertUserCategory(user.uid, category, {
+      onboarding_completed: true,
+      onboarding_data: data,
+    });
 
-    if (updateError) { setError('Gagal menyimpan data. Coba lagi.'); setLoading(false); return; }
-
-    // Buat dompet awal berdasarkan kategori
     const defaultWallets = {
       umkm: [{ name: 'Kas Usaha', type: 'cash' as const }, { name: 'Rekening Usaha', type: 'bank' as const }],
       pelajar: [{ name: 'Dompet', type: 'cash' as const }, { name: 'E-Wallet', type: 'ewallet' as const }],
       keluarga: [{ name: 'Rekening Keluarga', type: 'bank' as const }, { name: 'Kas Rumah', type: 'cash' as const }],
     };
-    await supabase.from('wallets').insert(
-      defaultWallets[category].map((w) => ({ ...w, user_id: user.id, app_category: category, balance: 0 }))
-    );
+    for (const w of defaultWallets[category]) {
+      await addWallet(user.uid, { ...w, balance: 0, app_category: category });
+    }
 
     router.push('/dashboard');
   };

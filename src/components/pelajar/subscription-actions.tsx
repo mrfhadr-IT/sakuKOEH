@@ -3,11 +3,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Loader2, X, Trash2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { addSubscription, deleteSubscription } from '@/lib/firebase/db';
 
 export function AddSubscriptionButton({ userId }: { userId: string }) {
   const router = useRouter();
-  const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [amount, setAmount] = useState('');
@@ -18,11 +17,11 @@ export function AddSubscriptionButton({ userId }: { userId: string }) {
     e.preventDefault();
     if (!name.trim()) return;
     setLoading(true);
-    await supabase.from('subscriptions').insert({
-      user_id: userId,
+    await addSubscription(userId, {
       name: name.trim(),
       amount: parseInt(amount, 10) || 0,
-      billing_day: Math.min(28, Math.max(1, parseInt(billingDay, 10) || 1)),
+      billing_date: Math.min(28, Math.max(1, parseInt(billingDay, 10) || 1)),
+      app_category: 'pelajar',
     });
     setLoading(false);
     setOpen(false);
@@ -68,11 +67,10 @@ export function AddSubscriptionButton({ userId }: { userId: string }) {
   );
 }
 
-export function DeleteSubscriptionButton({ id }: { id: string }) {
+export function DeleteSubscriptionButton({ userId, id }: { userId: string; id: string }) {
   const router = useRouter();
-  const supabase = createClient();
   const handleDelete = async () => {
-    await supabase.from('subscriptions').delete().eq('id', id);
+    await deleteSubscription(userId, id);
     router.refresh();
   };
   return (

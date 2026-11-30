@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Loader2, X } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { addChild } from '@/lib/firebase/db';
 
 interface Props {
   userId: string;
@@ -11,7 +11,6 @@ interface Props {
 
 export default function ChildForm({ userId }: Props) {
   const router = useRouter();
-  const supabase = createClient();
 
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
@@ -27,19 +26,23 @@ export default function ChildForm({ userId }: Props) {
     setError(null);
     if (!name.trim()) { setError('Nama anak wajib diisi.'); return; }
     setLoading(true);
-    const { error: err } = await supabase.from('children').insert({
-      user_id: userId,
-      name: name.trim(),
-      school_name: schoolName.trim() || null,
-      grade: grade.trim() || null,
-      spp_amount: parseInt(sppAmount, 10) || 0,
-      spp_due_day: Math.min(28, Math.max(1, parseInt(dueDay, 10) || 10)),
-    });
-    setLoading(false);
-    if (err) { setError('Gagal menyimpan profil anak.'); return; }
-    setOpen(false);
-    setName(''); setSchoolName(''); setGrade(''); setSppAmount(''); setDueDay('10');
-    router.refresh();
+    try {
+      await addChild(userId, {
+        name: name.trim(),
+        school_name: schoolName.trim() || null,
+        grade: grade.trim() || null,
+        spp_amount: parseInt(sppAmount, 10) || 0,
+        spp_due_day: Math.min(28, Math.max(1, parseInt(dueDay, 10) || 10)),
+        app_category: 'keluarga',
+      });
+      setOpen(false);
+      setName(''); setSchoolName(''); setGrade(''); setSppAmount(''); setDueDay('10');
+      router.refresh();
+    } catch {
+      setError('Gagal menyimpan profil anak.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (

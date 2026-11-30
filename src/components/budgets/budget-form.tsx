@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Loader2, X } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { addBudget } from '@/lib/firebase/db';
 import type { AppCategory } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
 
@@ -19,15 +19,13 @@ interface Props {
   expenseCategories: CategoryOption[];
 }
 
-export default function BudgetForm({ userId, activeCategory, monthYear, expenseCategories }: Props) {
+export default function BudgetForm({ userId, activeCategory, expenseCategories }: Props) {
   const router = useRouter();
-  const supabase = createClient();
   const config = getCategoryConfig(activeCategory);
 
   const [open, setOpen] = useState(false);
   const [categoryId, setCategoryId] = useState(expenseCategories[0]?.id ?? '');
   const [limitAmount, setLimitAmount] = useState('');
-  const [thresholdPct, setThresholdPct] = useState('80');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -35,28 +33,26 @@ export default function BudgetForm({ userId, activeCategory, monthYear, expenseC
     e.preventDefault();
     setError(null);
     const limit = parseInt(limitAmount, 10);
-    if (!categoryId || !limit || limit <= 0) {
-      setError('Pilih kategori dan masukkan batas anggaran > 0.');
+    if (!limit || limit <= 0) {
+      setError('Masukkan batas anggaran > 0.');
       return;
     }
     setLoading(true);
-    const { error: err } = await supabase.from('budgets').upsert({
-      user_id: userId,
-      app_category: activeCategory,
-      category_id: categoryId,
-      month_year: monthYear,
-      limit_amount: limit,
-      alert_threshold_pct: parseInt(thresholdPct, 10) || 80,
-    }, { onConflict: 'user_id,app_category,category_id,month_year' });
-
-    setLoading(false);
-    if (err) {
+    try {
+      const catName = expenseCategories.find((c) => c.id === categoryId)?.name ?? categoryId;
+      await addBudget(userId, {
+        category_name: catName,
+        limit_amount: limit,
+        app_category: activeCategory,
+      });
+      setOpen(false);
+      setLimitAmount('');
+      router.refresh();
+    } catch {
       setError('Gagal menyimpan anggaran.');
-      return;
+    } finally {
+      setLoading(false);
     }
-    setOpen(false);
-    setLimitAmount('');
-    router.refresh();
   };
 
   return (
@@ -88,10 +84,6 @@ export default function BudgetForm({ userId, activeCategory, monthYear, expenseC
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Batas Anggaran (Rp)</label>
                 <input type="number" min="1" value={limitAmount} onChange={(e) => setLimitAmount(e.target.value)} placeholder="Contoh: 1000000" className="input-field" required />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-gray-600 mb-1">Peringatan di (%)</label>
-                <input type="number" min="10" max="100" value={thresholdPct} onChange={(e) => setThresholdPct(e.target.value)} className="input-field" />
               </div>
               {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
               <button type="submit" disabled={loading} className={`w-full flex items-center justify-center gap-2 py-2.5 ${config.accentColor} text-white font-semibold rounded-xl`}>

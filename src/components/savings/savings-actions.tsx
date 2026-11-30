@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Loader2, X, PiggyBank } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { addSaving, updateSaving, deleteSaving } from '@/lib/firebase/db';
 import type { AppCategory } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
 
@@ -14,13 +14,11 @@ interface Props {
 
 export function AddSavingsButton({ userId, activeCategory }: Props) {
   const router = useRouter();
-  const supabase = createClient();
   const config = getCategoryConfig(activeCategory);
 
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [targetAmount, setTargetAmount] = useState('');
-  const [monthlyPlan, setMonthlyPlan] = useState('');
   const [targetDate, setTargetDate] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,19 +32,22 @@ export function AddSavingsButton({ userId, activeCategory }: Props) {
       return;
     }
     setLoading(true);
-    const { error: err } = await supabase.from('savings_goals').insert({
-      user_id: userId,
-      app_category: activeCategory,
-      title: title.trim(),
-      target_amount: target,
-      monthly_saving_plan: parseInt(monthlyPlan, 10) || 0,
-      target_date: targetDate || null,
-    });
-    setLoading(false);
-    if (err) { setError('Gagal menyimpan target tabungan.'); return; }
-    setOpen(false);
-    setTitle(''); setTargetAmount(''); setMonthlyPlan(''); setTargetDate('');
-    router.refresh();
+    try {
+      await addSaving(userId, {
+        name: title.trim(),
+        target_amount: target,
+        current_amount: 0,
+        app_category: activeCategory,
+        deadline: targetDate || null,
+      });
+      setOpen(false);
+      setTitle(''); setTargetAmount(''); setTargetDate('');
+      router.refresh();
+    } catch {
+      setError('Gagal menyimpan target tabungan.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -71,21 +72,15 @@ export function AddSavingsButton({ userId, activeCategory }: Props) {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Nama Target</label>
-                <input type="text" placeholder="Contoh: Laptop Baru, Dana Darurat, Mesin Kopi" value={title} onChange={(e) => setTitle(e.target.value)} className="input-field" required />
+                <input type="text" placeholder="Contoh: Laptop Baru, Dana Darurat" value={title} onChange={(e) => setTitle(e.target.value)} className="input-field" required />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Nominal Target (Rp)</label>
                 <input type="number" min="1" placeholder="5000000" value={targetAmount} onChange={(e) => setTargetAmount(e.target.value)} className="input-field" required />
               </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Rencana Nabung/Bulan</label>
-                  <input type="number" min="0" placeholder="500000" value={monthlyPlan} onChange={(e) => setMonthlyPlan(e.target.value)} className="input-field" />
-                </div>
-                <div>
-                  <label className="block text-xs font-medium text-gray-600 mb-1">Target Tanggal (opsional)</label>
-                  <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} className="input-field" />
-                </div>
+              <div>
+                <label className="block text-xs font-medium text-gray-600 mb-1">Target Tanggal (opsional)</label>
+                <input type="date" value={targetDate} onChange={(e) => setTargetDate(e.target.value)} className="input-field" />
               </div>
               {error && <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{error}</p>}
               <button type="submit" disabled={loading} className={`w-full flex items-center justify-center gap-2 py-2.5 ${config.accentColor} text-white font-semibold rounded-xl`}>
@@ -99,9 +94,8 @@ export function AddSavingsButton({ userId, activeCategory }: Props) {
   );
 }
 
-export function DepositSavingsButton({ goalId, currentAmount, targetAmount }: { goalId: string; currentAmount: number; targetAmount: number }) {
+export function DepositSavingsButton({ userId, goalId, currentAmount, targetAmount }: { userId: string; goalId: string; currentAmount: number; targetAmount: number }) {
   const router = useRouter();
-  const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [amount, setAmount] = useState('');
   const [loading, setLoading] = useState(false);
@@ -112,10 +106,9 @@ export function DepositSavingsButton({ goalId, currentAmount, targetAmount }: { 
     if (!add || add <= 0) return;
     setLoading(true);
     const nextAmount = currentAmount + add;
-    await supabase.from('savings_goals').update({
+    await updateSaving(userId, goalId, {
       current_amount: nextAmount,
-      is_completed: nextAmount >= targetAmount,
-    }).eq('id', goalId);
+    });
     setLoading(false);
     setOpen(false);
     setAmount('');
@@ -148,5 +141,29 @@ export function DepositSavingsButton({ goalId, currentAmount, targetAmount }: { 
         </div>
       )}
     </>
+  );
+}
+
+export function DeleteSavingsButton({ userId, goalId }: { userId: string; goalId: string }) {
+  const router = useRouter();
+  const [loading, setLoading] = useState(false);
+
+  const handleDelete = async () => {
+    if (!confirm('Hapus target tabungan ini?')) return;
+    setLoading(true);
+    await deleteSaving(userId, goalId);
+    setLoading(false);
+    router.refresh();
+  };
+
+  return (
+    <button
+      type="button"
+      onClick={handleDelete}
+      disabled={loading}
+      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold bg-red-50 text-red-700 rounded-lg hover:bg-red-100 disabled:opacity-50"
+    >
+      {loading && <Loader2 className="w-3 h-3 animate-spin" />} Hapus
+    </button>
   );
 }

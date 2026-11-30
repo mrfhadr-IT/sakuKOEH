@@ -1,17 +1,9 @@
 import Link from 'next/link';
-import { createClient } from '@/lib/supabase/server';
-import { redirect } from 'next/navigation';
 import { ArrowRight, TrendingUp, GraduationCap, Home, Shield, Smartphone, BarChart3 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
 
 export default async function LandingPage() {
-  if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (user) redirect('/dashboard');
-  }
-
   return (
     <div className="min-h-screen bg-gradient-to-b from-white to-gray-50">
       {/* Header */}

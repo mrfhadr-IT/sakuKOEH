@@ -3,11 +3,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Loader2, X, Trash2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { addBill, deleteBill } from '@/lib/firebase/db';
 
 export function AddBillButton({ userId }: { userId: string }) {
   const router = useRouter();
-  const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('Listrik & Air');
@@ -19,13 +18,12 @@ export function AddBillButton({ userId }: { userId: string }) {
     e.preventDefault();
     if (!title.trim()) return;
     setLoading(true);
-    await supabase.from('bills').insert({
-      user_id: userId,
-      app_category: 'keluarga',
-      title: title.trim(),
-      category,
+    await addBill(userId, {
+      name: title.trim(),
       amount: parseInt(amount, 10) || 0,
-      due_day: Math.min(28, Math.max(1, parseInt(dueDay, 10) || 10)),
+      due_date: `2024-01-${String(Math.min(28, Math.max(1, parseInt(dueDay, 10) || 10))).padStart(2, '0')}`,
+      is_paid: false,
+      app_category: 'keluarga',
     });
     setLoading(false);
     setOpen(false);
@@ -48,7 +46,7 @@ export function AddBillButton({ userId }: { userId: string }) {
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Nama Tagihan</label>
-                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Contoh: Token PLN, IndiHome, Cicilan Motor" className="input-field" required />
+                <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Contoh: Token PLN, IndiHome" className="input-field" required />
               </div>
               <div>
                 <label className="block text-xs font-medium text-gray-600 mb-1">Kategori</label>
@@ -81,11 +79,10 @@ export function AddBillButton({ userId }: { userId: string }) {
   );
 }
 
-export function DeleteBillButton({ id }: { id: string }) {
+export function DeleteBillButton({ userId, id }: { userId: string; id: string }) {
   const router = useRouter();
-  const supabase = createClient();
   const handleDelete = async () => {
-    await supabase.from('bills').delete().eq('id', id);
+    await deleteBill(userId, id);
     router.refresh();
   };
   return (

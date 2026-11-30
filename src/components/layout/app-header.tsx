@@ -3,7 +3,8 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { TrendingUp, GraduationCap, Home, ChevronDown, User, LogOut, PlusSquare } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { updateUserProfile } from '@/lib/firebase/db';
+import { signOut } from '@/lib/firebase/auth';
 import type { AppCategory } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import { useState } from 'react';
@@ -27,16 +28,14 @@ export default function AppHeader({ activeCategory, ownedCategories, userFullNam
   const config = getCategoryConfig(activeCategory);
   const [showCategoryMenu, setShowCategoryMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
-  const supabase = createClient();
-
   const switchCategory = async (cat: AppCategory) => {
     setShowCategoryMenu(false);
-    await supabase.from('profiles').update({ active_category: cat }).eq('id', userId);
+    await updateUserProfile(userId, { active_category: cat });
     router.refresh();
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut();
     router.push('/');
   };
 

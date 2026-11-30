@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut, Loader2, Check } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { updateUserProfile } from '@/lib/firebase/db';
+import { signOut } from '@/lib/firebase/auth';
 
 interface Props {
   userId: string;
@@ -22,14 +23,14 @@ export default function ProfileActions({ userId, initialName }: Props) {
     if (!name.trim()) return;
     setSaving(true);
     setSaved(false);
-    await supabase.from('profiles').update({ full_name: name.trim() }).eq('id', userId);
+    await updateUserProfile(userId, { full_name: name.trim() });
     setSaving(false);
     setSaved(true);
     router.refresh();
   };
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await signOut();
     router.push('/');
     router.refresh();
   };

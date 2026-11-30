@@ -1,12 +1,11 @@
 'use client';
-
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema, type LoginFormData } from '@/lib/schemas';
-import { createClient } from '@/lib/supabase/client';
+import { signInWithEmail, signInWithGoogle } from '@/lib/firebase/auth';
 import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function MasukPage() {
@@ -14,33 +13,32 @@ export default function MasukPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginFormData>({
     resolver: zodResolver(LoginSchema),
   });
 
   const onSubmit = async (data: LoginFormData) => {
     setAuthError(null);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({ email: data.email, password: data.password });
-    if (error) {
-      setAuthError(error.message === 'Invalid login credentials'
-        ? 'Email atau kata sandi salah. Coba lagi.'
-        : 'Gagal masuk. Periksa koneksi internet Anda.');
-      return;
+    try {
+      await signInWithEmail(data.email, data.password);
+      router.push('/dashboard');
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code ?? '';
+      setAuthError(
+        code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found'
+          ? 'Email atau kata sandi salah. Coba lagi.'
+          : 'Gagal masuk. Periksa koneksi internet Anda.'
+      );
     }
-    router.push('/dashboard');
-    router.refresh();
   };
 
   const handleGoogleLogin = async () => {
     setIsGoogleLoading(true);
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
-    });
-    if (error) {
+    setAuthError(null);
+    try {
+      await signInWithGoogle();
+      router.push('/dashboard');
+    } catch {
       setAuthError('Gagal masuk dengan Google. Coba lagi.');
       setIsGoogleLoading(false);
     }
@@ -54,7 +52,6 @@ export default function MasukPage() {
           <h1 className="mt-4 text-xl font-bold text-gray-900">Selamat datang kembali</h1>
           <p className="text-sm text-gray-500 mt-1">Masuk untuk melanjutkan</p>
         </div>
-
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           {/* Google Button */}
           <button
@@ -75,59 +72,45 @@ export default function MasukPage() {
             )}
             Lanjutkan dengan Google
           </button>
-
           <div className="relative mb-4">
             <div className="absolute inset-0 flex items-center"><div className="w-full border-t border-gray-200" /></div>
             <div className="relative flex justify-center text-xs text-gray-400 bg-white px-2">atau</div>
           </div>
-
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="email">Alamat Email</label>
               <input
-                id="email"
-                type="email"
-                autoComplete="email"
-                placeholder="nama@email.com"
+                id="email" type="email" autoComplete="email" placeholder="nama@email.com"
                 className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                 {...register('email')}
               />
               {errors.email && <p className="mt-1 text-xs text-red-600">{errors.email.message}</p>}
             </div>
-
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="password">Kata Sandi</label>
               <div className="relative">
                 <input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  placeholder="Min. 8 karakter"
+                  id="password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" placeholder="Min. 8 karakter"
                   className="w-full px-3 py-2.5 pr-10 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
                   {...register('password')}
                 />
                 <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
+                  type="button" onClick={() => setShowPassword((v) => !v)}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                  aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
               {errors.password && <p className="mt-1 text-xs text-red-600">{errors.password.message}</p>}
             </div>
-
             {authError && (
               <div className="flex items-start gap-2 bg-red-50 border border-red-100 text-red-700 rounded-xl px-3 py-2.5 text-sm" role="alert">
                 <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
                 {authError}
               </div>
             )}
-
             <button
-              type="submit"
-              disabled={isSubmitting || isGoogleLoading}
+              type="submit" disabled={isSubmitting || isGoogleLoading}
               className="w-full flex items-center justify-center gap-2 py-2.5 bg-emerald-600 text-white font-semibold rounded-xl hover:bg-emerald-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
@@ -135,12 +118,9 @@ export default function MasukPage() {
             </button>
           </form>
         </div>
-
         <p className="text-center text-sm text-gray-500 mt-4">
           Belum punya akun?{' '}
-          <Link href="/daftar" className="font-semibold text-emerald-600 hover:text-emerald-700">
-            Daftar gratis
-          </Link>
+          <Link href="/daftar" className="font-semibold text-emerald-600 hover:text-emerald-700">Daftar gratis</Link>
         </p>
       </div>
     </div>

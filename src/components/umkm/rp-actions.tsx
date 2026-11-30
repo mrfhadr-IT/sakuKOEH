@@ -3,11 +3,10 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Plus, Loader2, X, CheckCircle2 } from 'lucide-react';
-import { createClient } from '@/lib/supabase/client';
+import { addReceivablePayable, updateReceivablePayable } from '@/lib/firebase/db';
 
 export function AddReceivablePayableButton({ userId }: { userId: string }) {
   const router = useRouter();
-  const supabase = createClient();
   const [open, setOpen] = useState(false);
   const [type, setType] = useState<'receivable' | 'payable'>('receivable');
   const [partyName, setPartyName] = useState('');
@@ -21,13 +20,14 @@ export function AddReceivablePayableButton({ userId }: { userId: string }) {
     const val = parseInt(amount, 10);
     if (!partyName.trim() || !val || val <= 0) return;
     setLoading(true);
-    await supabase.from('receivables_payables').insert({
-      user_id: userId,
+    await addReceivablePayable(userId, {
       type,
       party_name: partyName.trim(),
       amount: val,
       due_date: dueDate || null,
       note: note.trim() || null,
+      is_settled: false,
+      paid_amount: 0,
     });
     setLoading(false);
     setOpen(false);
@@ -85,14 +85,13 @@ export function AddReceivablePayableButton({ userId }: { userId: string }) {
   );
 }
 
-export function SettleButton({ id, amount }: { id: string; amount: number }) {
+export function SettleButton({ userId, id, amount }: { userId: string; id: string; amount: number }) {
   const router = useRouter();
-  const supabase = createClient();
   const [busy, setBusy] = useState(false);
 
   const settle = async () => {
     setBusy(true);
-    await supabase.from('receivables_payables').update({ is_settled: true, paid_amount: amount }).eq('id', id);
+    await updateReceivablePayable(userId, id, { is_settled: true, paid_amount: amount });
     setBusy(false);
     router.refresh();
   };

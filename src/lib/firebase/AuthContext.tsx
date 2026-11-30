@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from './config';
+import { resetIfOutdated } from './resetUserData';
 
 interface AuthContextValue {
   user: User | null;
@@ -19,6 +20,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsub = onAuthStateChanged(auth, (u) => {
       setUser(u);
       setLoading(false);
+
+      // Reset data lama (dummy) saat user login — hanya berjalan sekali per versi
+      if (u) {
+        resetIfOutdated();
+      }
     });
     return unsub;
   }, []);

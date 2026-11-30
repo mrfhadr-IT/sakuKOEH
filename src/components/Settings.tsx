@@ -5,7 +5,8 @@ import Link from 'next/link';
 import { useDompetku } from '@/hooks/useDompetku';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import { formatRupiah } from '@/lib/finance/format';
-import { Settings as SettingsIcon, User, Bell, Download, Trash2, CheckCircle2, Layers } from 'lucide-react';
+import { Settings as SettingsIcon, User, Bell, Download, Trash2, CheckCircle2, Layers, RotateCcw } from 'lucide-react';
+import { clearAllLocalData } from '@/lib/firebase/resetUserData';
 
 export default function Settings() {
   const { category, S, setS, setTx, setTargets } = useDompetku();
@@ -16,6 +17,7 @@ export default function Settings() {
   const [warn, setWarn] = useState(String(S.warn));
   const [savedMsg, setSavedMsg] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
 
   useEffect(() => {
     setName(S.name);
@@ -189,7 +191,33 @@ export default function Settings() {
             <Trash2 className="w-4 h-4" />
             {confirmReset ? `Klik Lagi untuk Reset Data ${catConfig.label}` : `Reset Data Mode ${catConfig.label}`}
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!confirmResetAll) {
+                setConfirmResetAll(true);
+                return;
+              }
+              clearAllLocalData();
+              setConfirmResetAll(false);
+              window.location.reload();
+            }}
+            className={`inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold rounded-xl border transition-colors ${
+              confirmResetAll
+                ? 'bg-red-700 text-white border-red-700'
+                : 'bg-orange-50 text-orange-700 border-orange-200 hover:bg-orange-100'
+            }`}
+          >
+            <RotateCcw className="w-4 h-4" />
+            {confirmResetAll ? 'Konfirmasi — Hapus Semua Data?' : 'Reset Semua Data (Mulai Baru)'}
+          </button>
         </div>
+        {confirmResetAll && (
+          <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">
+            ⚠️ Ini akan menghapus <strong>seluruh data semua mode</strong> dari perangkat ini. Tidak bisa dikembalikan. Klik tombol sekali lagi untuk konfirmasi.
+          </p>
+        )}
       </div>
 
     </div>

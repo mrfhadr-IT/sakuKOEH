@@ -27,71 +27,15 @@ interface DebtItem {
   dueDate?: string;
 }
 
-const DEFAULT_MENUS: UmkmMenuItem[] = [
-  { id: 'menu-1', name: 'Es Kopi Susu Aren', category: 'Minuman', price: 28000, hpp: 12000 },
-  { id: 'menu-2', name: 'Croissant Butter', category: 'Bakery', price: 32500, hpp: 15000 },
-  { id: 'menu-3', name: 'Matcha Oat Latte', category: 'Minuman', price: 32000, hpp: 14500 },
-  { id: 'menu-4', name: 'Manual Brew V60', category: 'Kopi', price: 25000, hpp: 10000 },
-];
+const DEFAULT_MENUS: UmkmMenuItem[] = [];
 
-const DEFAULT_POS_LOGS: PosSaleLog[] = [
-  {
-    id: 'pos-1',
-    invoiceNo: 'INV-20251025-089',
-    customer: 'Pelanggan Walk-in',
-    itemName: 'Es Kopi Susu Aren',
-    qty: 2,
-    total: 56000,
-    paymentMethod: 'QRIS',
-    status: 'Selesai',
-    cashier: 'Kasir 1',
-    dateKey: '2025-10-25',
-    timeLabel: '14:22',
-  },
-  {
-    id: 'pos-2',
-    invoiceNo: 'INV-20251025-088',
-    customer: 'Kantor Startup Ruang 302',
-    itemName: 'Croissant Butter',
-    qty: 6,
-    total: 195000,
-    paymentMethod: 'Transfer',
-    status: 'Selesai',
-    cashier: 'Kasir 1',
-    dateKey: '2025-10-25',
-    timeLabel: '13:45',
-  },
-  {
-    id: 'pos-3',
-    invoiceNo: 'INV-20251025-087',
-    customer: 'Rina Wulandari',
-    itemName: 'Matcha Oat Latte',
-    qty: 1,
-    total: 32000,
-    paymentMethod: 'Tunai',
-    status: 'Selesai',
-    cashier: 'Kasir 2',
-    dateKey: '2025-10-25',
-    timeLabel: '12:10',
-  },
-];
+const DEFAULT_POS_LOGS: PosSaleLog[] = [];
 
-const DEFAULT_MATERIALS: MaterialInput[] = [
-  { name: 'Biji Kopi (18g)', quantity: 1, unitPrice: 5500 },
-  { name: 'Susu UHT (150ml)', quantity: 1, unitPrice: 3500 },
-  { name: 'Gula & Sirup', quantity: 1, unitPrice: 2000 },
-];
+const DEFAULT_MATERIALS: MaterialInput[] = [];
 
-const DEFAULT_STOCK: StockItem[] = [
-  { id: '1', name: 'Biji Kopi Arabika', qty: 3, unit: 'kg', minQty: 5 },
-  { id: '2', name: 'Susu UHT Full Cream', qty: 18, unit: 'liter', minQty: 10 },
-  { id: '3', name: 'Cup & Tutup 16oz', qty: 240, unit: 'pcs', minQty: 100 },
-];
+const DEFAULT_STOCK: StockItem[] = [];
 
-const DEFAULT_DEBTS: DebtItem[] = [
-  { id: '1', party: 'Kafe Mitra Barat', type: 'piutang', amount: 850000, paid: false },
-  { id: '2', party: 'Supplier Kemasan Jaya', type: 'utang', amount: 420000, paid: false },
-];
+const DEFAULT_DEBTS: DebtItem[] = [];
 
 export default function UmkmDashboard() {
   const dompetku = useDompetku('umkm');
@@ -270,38 +214,11 @@ export default function UmkmDashboard() {
       const saved = localStorage.getItem('sakukita.umkm.pos');
       if (saved) {
         setPosLogs(JSON.parse(saved));
-      } else {
-        localStorage.setItem('sakukita.umkm.pos', JSON.stringify(DEFAULT_POS_LOGS));
       }
     } catch { /* ignore */ }
   }, []);
 
-  // Sinkronkan transaksi POS awal ke dompetku.tx agar langsung muncul di menu Transaksi (/transaksi)
-  useEffect(() => {
-    if (posLogs.length === 0 || dompetku.incCats.length === 0) return;
-    try {
-      const syncedFlag = localStorage.getItem('sakukita.umkm.pos_tx_synced');
-      if (syncedFlag) return;
-      const existingNotes = new Set(dompetku.tx.map((t) => t.n));
-      let added = false;
-      for (const p of posLogs) {
-        const note = `POS ${p.invoiceNo}: ${p.itemName} (${p.qty}x)`;
-        if (!existingNotes.has(note)) {
-          dompetku.addTransaction(
-            'in',
-            note,
-            p.total,
-            dompetku.incCats[0]?.id || 'penjualan',
-            p.dateKey || dompetku.todayKey
-          );
-          added = true;
-        }
-      }
-      if (added || posLogs.length > 0) {
-        localStorage.setItem('sakukita.umkm.pos_tx_synced', '1');
-      }
-    } catch { /* ignore */ }
-  }, [posLogs, dompetku.incCats.length]);
+  // POS logs sudah bersih — tidak ada sinkronisasi data dummy
 
   const savePosLogs = (next: PosSaleLog[]) => {
     setPosLogs(next);
@@ -362,8 +279,6 @@ export default function UmkmDashboard() {
       const saved = localStorage.getItem('sakukita.umkm.menus');
       if (saved) {
         setMenus(JSON.parse(saved));
-      } else {
-        localStorage.setItem('sakukita.umkm.menus', JSON.stringify(DEFAULT_MENUS));
       }
     } catch { /* ignore */ }
   }, []);

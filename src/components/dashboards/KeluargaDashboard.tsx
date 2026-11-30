@@ -10,18 +10,9 @@ import RumahTanggaBillsSuite, { type HouseholdBill } from './RumahTanggaBillsSui
 import RumahTanggaOverviewSuite from './RumahTanggaOverviewSuite';
 import { GraduationCap, CalendarCheck, ShieldCheck, CheckCircle2, Plus, Trash2, Pencil, CalendarDays, Wallet, LayoutGrid, Home } from 'lucide-react';
 
-const DEFAULT_CHILDREN: ChildSpp[] = [
-  { childId: 'anak-1', childName: 'Aisyah', schoolName: 'SD Harapan Bangsa', sppAmount: 650000, sppDueDay: 10 },
-];
+const DEFAULT_CHILDREN: ChildSpp[] = [];
 
-const DEFAULT_BILLS: HouseholdBill[] = [
-  { id: 'b-1', name: 'Listrik PLN Pascabayar', category: 'Utilitas', amount: 620000, dueDay: 25, paid: false, owner: 'Ayah', autodebit: false },
-  { id: 'b-2', name: 'WiFi IndiHome Fiber', category: 'Internet', amount: 385000, dueDay: 28, paid: false, owner: 'Ibu', autodebit: false },
-  { id: 'b-3', name: 'PDAM Air Bersih', category: 'Utilitas', amount: 175000, dueDay: 20, paid: false, owner: 'Ibu', autodebit: false },
-  { id: 'b-4', name: 'SPP Sekolah SD Anak', category: 'Pendidikan', amount: 650000, dueDay: 10, paid: true, owner: 'Kas Bersama', autodebit: false },
-  { id: 'b-5', name: 'Iuran Keamanan & Sampah RT', category: 'Lingkungan', amount: 150000, dueDay: 18, paid: true, owner: 'Ibu', autodebit: false },
-  { id: 'b-6', name: 'Proteksi Kesehatan Keluarga', category: 'Proteksi', amount: 420000, dueDay: 27, paid: false, owner: 'Ayah', autodebit: true },
-];
+const DEFAULT_BILLS: HouseholdBill[] = [];
 
 export default function KeluargaDashboard() {
   const dompetku = useDompetku('keluarga');

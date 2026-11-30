@@ -1,0 +1,10 @@
+{
+  "name": "sakuKOEH — Pengatur Keuangan",
+  "short_name": "sakuKOEH",
+  "description": "Aplikasi pengatur keuangan untuk UMKM, Pelajar, dan Keluarga Indonesia",
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#059669",
+  "lang": "id"
+}

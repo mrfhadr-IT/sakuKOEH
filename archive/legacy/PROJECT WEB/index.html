@@ -1,0 +1,117 @@
+x<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dompetku – Keuangan Mahasiswa</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+<aside>
+ <div class="brand">Dompetku<small>Keuangan Mahasiswa</small></div>
+ <button class="cta" data-add>－ Catat Pengeluaran</button>
+ <button class="cta alt" data-add-in>＋ Catat Pemasukan</button>
+ <h6>Menu utama</h6>
+ <a class="on" href="#" data-v="dash"><i>▦</i>Dashboard</a><a href="#" data-v="trx"><i>☰</i>Transaksi</a><a href="#" data-v="bud"><i>▣</i>Budget</a><a href="#" data-v="tgt"><i>◎</i>Target Menabung</a><a href="#" data-v="lap"><i>▮</i>Laporan</a><a href="#"><i>🔔</i>Notifikasi</a><a href="#" data-v="set"><i>⚙</i>Pengaturan</a>
+ <h6>Fitur tambahan</h6>
+ <a href="#"><i>⏰</i>Pengingat Tagihan</a><a href="#"><i>💡</i>Insight Pintar</a>
+ <div class="saku">Total dana bulan ini<b id="saku"></b></div>
+</aside>
+<main>
+ <div class="top">
+  <div class="card" style="padding:8px 14px"><b id="bulan"></b><br><small class="note" id="rentang"></small><br><small class="note" id="jam"></small></div>
+  <div class="search note">🔍 Cari transaksi, budget, tagihan...</div>
+  <span class="pill" id="hariKe"></span>
+  <div class="user"><i id="uI">N</i><div><b id="uN">Nama</b><br><span class="note">Mahasiswa</span></div></div>
+ </div>
+ <section id="v-lap" hidden>
+ <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><h2 style="margin:0">Laporan</h2><span class="note">Ringkasan, tren harian, rincian kategori, dan perbandingan bulan.</span></div><button class="btn" id="exp">Ekspor</button></div>
+ <div class="stats" id="lstats"></div>
+ <div class="lgrid">
+  <section class="card"><h3>Pengeluaran per hari <span class="note" id="lmon"></span></h3><div class="chart" id="lc"></div><div class="lbl" id="ll"></div></section>
+  <section class="card"><h3>Rincian pengeluaran</h3><div id="lcat"></div></section>
+ </div>
+ <section class="card" style="margin-top:16px"><h3>Rincian pemasukan bulan ini</h3><div id="lin"></div></section>
+ <section class="card" style="margin-top:16px"><h3>Perbandingan pengeluaran 6 bulan terakhir</h3><div class="chart" id="lc2"></div><div class="lbl" id="ll2"></div></section>
+</section>
+<section id="v-trx" hidden>
+ <div class="vh"><div><h2>Transaksi</h2><span class="note">Cari, saring, dan kelola semua catatanmu.</span></div><div class="flt"><button class="btn" data-add>－ Pengeluaran</button><button class="btn" data-add-in>＋ Pemasukan</button></div></div>
+ <div class="card" style="margin-top:12px"><div class="flt"><input id="tq" placeholder="Cari transaksi..." aria-label="Cari transaksi"><select id="tc" aria-label="Kategori"></select></div><div class="note" id="tsum" style="margin:10px 0"></div><div id="tlist"></div></div>
+</section>
+<section id="v-bud" hidden>
+ <div class="vh"><div><h2>Budget</h2><span class="note">Atur batas bulanan tiap pos. Perubahan langsung tampil di dashboard.</span></div></div>
+ <div class="stats" id="bstats"></div><div class="card" id="blist"></div>
+</section>
+<section id="v-tgt" hidden>
+ <div class="vh"><div><h2>Target Menabung</h2><span class="note">Pantau tabungan dan lihat berapa yang perlu disisihkan tiap bulan.</span></div></div>
+ <div class="card" style="margin:12px 0"><b>Target baru</b><div class="flt" style="margin-top:8px"><input id="gn" placeholder="Nama target" aria-label="Nama target"><input id="gt" type="number" min="1" placeholder="Jumlah (Rp)" aria-label="Jumlah target"><input id="gd" type="month" aria-label="Tenggat"><button class="btn" id="gadd">Tambah</button></div></div>
+ <div class="lgrid2" id="glist"></div>
+</section>
+<section id="v-set" hidden>
+ <div class="vh"><div><h2>Pengaturan</h2><span class="note">Profil, uang saku, peringatan, dan tampilan.</span></div></div>
+ <div class="lgrid" style="margin-top:12px">
+  <section class="card"><h3>Profil &amp; keuangan</h3>
+   <label for="sn">Nama</label><input id="sn" placeholder="Nama kamu">
+   <label for="sa">Uang saku bulanan tetap (Rp)</label><input id="sa" type="number" min="0" step="50000" placeholder="Isi uang saku bulananmu">
+   <p class="note" style="margin:6px 0 0">Pemasukan lain (gaji, beasiswa, dll.) dicatat lewat tombol Catat Pemasukan dan otomatis ditambahkan ke total dana bulan itu.</p>
+   <label for="sw">Peringatkan saat pos mencapai <b id="swv"></b>%</label><input id="sw" type="range" min="50" max="100" step="5">
+   <label for="st">Tema</label><select id="st"><option value="auto">Ikuti perangkat</option><option value="light">Terang</option><option value="dark">Gelap</option></select>
+   <div class="acts"><button class="btn" id="ssave">Simpan</button></div></section>
+  <section class="card"><h3>Notifikasi</h3>
+   <label class="sw"><input type="checkbox" checked> Pengingat tagihan</label><label class="sw"><input type="checkbox" checked> Peringatan batas budget</label><label class="sw"><input type="checkbox"> Ringkasan mingguan</label>
+   <p class="note">Pilihan notifikasi baru contoh tampilan.</p>
+   <h3 style="margin-top:18px">Data</h3><p class="note">Hapus semua transaksi (pengeluaran dan pemasukan) yang sudah kamu catat.</p><button class="btn" id="sreset" style="background:var(--bad);color:#fff">Hapus semua transaksi</button></section>
+ </div>
+</section>
+ <div class="grid" id="v-dash">
+  <div class="col">
+   <section class="card hero">
+    <div class="row"><span>SISA UANG BULAN INI</span><span class="tag" id="status">AMAN</span></div>
+    <div class="big"><span id="sisa"></span> <small>tersisa</small></div>
+    <div class="row"><span>dari total dana <b id="alok"></b></span></div>
+    <div class="prog"><i id="pg"></i></div>
+    <div class="row"><span id="pct"></span><span id="sisaHari"></span></div>
+    <div class="two"><div>BATAS HARIAN AMAN<b id="harian"></b></div><div>SARAN MAHASISWA<span id="saran" style="display:block;margin-top:4px"></span></div></div>
+   </section>
+   <section class="alert" id="alert"></section>
+   <section>
+    <h3>Kategori Pengeluaran <span class="note" id="npos"></span></h3>
+    <div class="cats" id="cats"></div>
+   </section>
+   <section class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+     <div><h3 style="margin:0">Tren Pengeluaran Harian</h3><span class="note" id="rata"></span></div>
+     <button class="btn" id="open-chart">Lihat detail ⤢</button>
+    </div>
+    <div class="chart" id="chart"></div><div class="lbl" id="lbl"></div>
+    <p class="note" style="margin:10px 0 0">Garis putus-putus = rata-rata 7 hari. Batang berwarna tegas = hari terboros.</p>
+   </section>
+  </div>
+  <div class="col">
+   <section class="card quick"><div><b>Catat Transaksi</b><br><span class="note">Cukup 5 detik tanpa ribet</span></div><div class="flt" style="flex:none;justify-content:flex-end"><button class="btn" data-add>－ Keluar</button><button class="btn" data-add-in>＋ Masuk</button></div></section>
+   <section class="card"><h3>Target Menabung</h3><div id="tgts"></div></section>
+   <section class="card"><h3>Transaksi Terbaru</h3><div id="txs"></div><p class="note" style="text-align:center;margin:8px 0 0" id="cnt"></p></section>
+  </div>
+ </div>
+</main>
+</div>
+
+<dialog id="dlg"><h3 id="f-title">Catat pengeluaran</h3>
+ <div class="tabs" id="ftype"><button type="button" data-t="out" class="on">Pengeluaran</button><button type="button" data-t="in">Pemasukan</button></div>
+ <label for="f-name">Keterangan</label><input id="f-name" placeholder="mis. Nasi goreng" autocomplete="off">
+ <label for="f-amt">Jumlah (Rp)</label><input id="f-amt" type="number" min="1" inputmode="numeric" placeholder="Isi nominal">
+ <label for="f-cat" id="f-catl">Kategori</label><select id="f-cat"></select>
+ <label for="f-date">Tanggal</label><input id="f-date" type="date">
+ <div class="acts"><button class="btn ghost" id="cancel" type="button">Batal</button><button class="btn" id="save" type="button">Simpan</button></div>
+</dialog>
+<dialog id="cdlg" class="wide"><div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0">Detail pengeluaran</h3><button class="btn" id="cclose" style="background:none;border:1px solid var(--line);color:var(--ink)">Tutup</button></div>
+<div class="tabs" id="mtabs" style="margin-top:10px"><button data-m="week">Minggu</button><button data-m="month">Bulan</button><button data-m="year">Tahun</button></div>
+<div class="mnav"><button id="mprev" aria-label="Sebelumnya">‹</button><b id="mt"></b><button id="mnext" aria-label="Berikutnya">›</button></div>
+<div class="stats" id="mstats"></div><div class="chart big" id="mchart"></div><div class="lbl" id="mlbl"></div>
+<p class="note">Arahkan kursor atau ketuk batang untuk melihat nominal.</p></dialog>
+<div class="toast" id="toast"></div>
+
+<script src="script.js"></script>
+</body>
+</html>

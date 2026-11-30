@@ -1,0 +1,42 @@
+# Dependensi
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+.next/
+out/
+dist/
+
+# Variabel lingkungan — JANGAN commit!
+.env.local
+.env.*.local
+.env
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+
+# TypeScript
+*.tsbuildinfo
+
+# Supabase local
+supabase/.temp/
+supabase/functions/.env
+
+# Test coverage
+coverage/

@@ -1,10 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { getCurrentUser } from '@/lib/firebase/auth';
+import { useAuth } from '@/lib/firebase/AuthContext';
 import { upsertUserCategory, addWallet } from '@/lib/firebase/db';
 import { Loader2, ChevronRight } from 'lucide-react';
 import {
@@ -15,8 +15,6 @@ import {
 import type { AppCategory } from '@/types/database';
 
 type OnboardingData = OnboardingUmkm | OnboardingPelajar | OnboardingKeluarga;
-
-import { Suspense } from 'react';
 
 export default function OnboardingPageWrapper() {
   return (
@@ -30,15 +28,14 @@ function OnboardingPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const category = (searchParams.get('category') ?? 'umkm') as AppCategory;
+  const { user, loading: authLoading } = useAuth();
+
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // ── UMKM Form ──
   const umkmForm = useForm<OnboardingUmkm>({ resolver: zodResolver(OnboardingUmkmSchema) });
-  // ── Pelajar Form ──
   const pelajarForm = useForm<OnboardingPelajar>({ resolver: zodResolver(OnboardingPelajarSchema) });
-  // ── Keluarga Form ──
   const keluargaForm = useForm<OnboardingKeluarga>({ resolver: zodResolver(OnboardingKeluargaSchema) });
 
   const steps = {
@@ -62,27 +59,44 @@ function OnboardingPage() {
   const currentSteps = steps[category];
   const totalSteps = currentSteps.length;
 
+  // Tunggu auth selesai load sebelum render form
+  if (authLoading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-emerald-500" />
+      </div>
+    );
+  }
+
+  // Kalau tidak ada user setelah auth selesai, redirect ke masuk
+  if (!user) {
+    router.replace('/masuk');
+    return null;
+  }
+
   const handleFinish = async (data: OnboardingData) => {
     setLoading(true);
     setError(null);
-    const user = await getCurrentUser();
-    if (!user) { router.push('/masuk'); return; }
+    try {
+      await upsertUserCategory(user.uid, category, {
+        onboarding_completed: true,
+        onboarding_data: data,
+      });
 
-    await upsertUserCategory(user.uid, category, {
-      onboarding_completed: true,
-      onboarding_data: data,
-    });
+      const defaultWallets = {
+        umkm: [{ name: 'Kas Usaha', type: 'cash' as const }, { name: 'Rekening Usaha', type: 'bank' as const }],
+        pelajar: [{ name: 'Dompet', type: 'cash' as const }, { name: 'E-Wallet', type: 'ewallet' as const }],
+        keluarga: [{ name: 'Rekening Keluarga', type: 'bank' as const }, { name: 'Kas Rumah', type: 'cash' as const }],
+      };
+      for (const w of defaultWallets[category]) {
+        await addWallet(user.uid, { ...w, balance: 0, app_category: category });
+      }
 
-    const defaultWallets = {
-      umkm: [{ name: 'Kas Usaha', type: 'cash' as const }, { name: 'Rekening Usaha', type: 'bank' as const }],
-      pelajar: [{ name: 'Dompet', type: 'cash' as const }, { name: 'E-Wallet', type: 'ewallet' as const }],
-      keluarga: [{ name: 'Rekening Keluarga', type: 'bank' as const }, { name: 'Kas Rumah', type: 'cash' as const }],
-    };
-    for (const w of defaultWallets[category]) {
-      await addWallet(user.uid, { ...w, balance: 0, app_category: category });
+      router.push('/dashboard');
+    } catch {
+      setError('Gagal menyimpan data. Coba lagi.');
+      setLoading(false);
     }
-
-    router.push('/dashboard');
   };
 
   return (
@@ -106,7 +120,6 @@ function OnboardingPage() {
           <h1 className="text-lg font-bold text-gray-900 mb-1">{currentSteps[step].title}</h1>
           <p className="text-sm text-gray-500 mb-6">{currentSteps[step].subtitle}</p>
 
-          {/* Form per kategori */}
           {category === 'umkm' && (
             <UmkmStepForm step={step} form={umkmForm} onNext={() => setStep((s) => s + 1)} onFinish={umkmForm.handleSubmit(handleFinish)} />
           )}

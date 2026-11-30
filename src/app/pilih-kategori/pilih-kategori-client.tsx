@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { TrendingUp, GraduationCap, Home, ArrowRight, CheckCircle2, Loader2 } from 'lucide-react';
 import { upsertUserCategory, addWallet, updateUserProfile } from '@/lib/firebase/db';
-import { getCurrentUser } from '@/lib/firebase/auth';
+import { useAuth } from '@/lib/firebase/AuthContext';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import type { AppCategory } from '@/types/database';
 
@@ -57,6 +57,7 @@ const CATEGORIES: {
 
 export default function PilihKategoriClient({ ownedCategories, localMode = false }: Props) {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const [selected, setSelected] = useState<AppCategory | null>(null);
   const [localOwned, setLocalOwned] = useState<AppCategory[]>(ownedCategories);
   const [loading, setLoading] = useState(false);
@@ -92,7 +93,9 @@ export default function PilihKategoriClient({ ownedCategories, localMode = false
       return;
     }
 
-    const user = await getCurrentUser();
+    // Tunggu auth selesai
+    if (authLoading) return;
+
     if (!user) {
       router.push('/masuk');
       return;

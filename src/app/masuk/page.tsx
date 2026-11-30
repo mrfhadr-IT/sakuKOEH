@@ -6,10 +6,18 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { LoginSchema, type LoginFormData } from '@/lib/schemas';
 import { signInWithEmail, signInWithGoogle } from '@/lib/firebase/auth';
+import { useAuth } from '@/lib/firebase/AuthContext';
+import { useEffect } from 'react';
 import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function MasukPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+
+  // Kalau sudah login, langsung ke dashboard
+  useEffect(() => {
+    if (!authLoading && user) router.replace('/dashboard');
+  }, [user, authLoading, router]);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);

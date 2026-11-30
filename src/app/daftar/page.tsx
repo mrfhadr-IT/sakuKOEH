@@ -6,10 +6,17 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { RegisterSchema, type RegisterFormData } from '@/lib/schemas';
 import { signUpWithEmail, signInWithGoogle } from '@/lib/firebase/auth';
+import { useAuth } from '@/lib/firebase/AuthContext';
+import { useEffect } from 'react';
 import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
 
 export default function DaftarPage() {
   const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+
+  useEffect(() => {
+    if (!authLoading && user) router.replace('/pilih-kategori');
+  }, [user, authLoading, router]);
   const [showPassword, setShowPassword] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);

@@ -7,7 +7,7 @@
  * Naikkan CURRENT_VERSION setiap kali perlu paksa reset semua user.
  */
 
-const CURRENT_VERSION = 3; // naikkan angka ini untuk paksa reset ulang
+const CURRENT_VERSION = 4; // naikkan angka ini untuk paksa reset ulang
 const VERSION_KEY = 'sakukoeh.data_version';
 
 const ALL_KEYS = [

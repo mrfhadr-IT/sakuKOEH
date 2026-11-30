@@ -163,11 +163,11 @@ export default function KeluargaDashboard() {
   };
 
   // ── Fitur Khusus 3: Dana Darurat Keluarga (setor, tarik, edit target) ──
-  const [emergencySaved, setEmergencySaved] = useState(8500000);
-  const [emergencyTarget, setEmergencyTarget] = useState(24000000);
+  const [emergencySaved, setEmergencySaved] = useState(0);
+  const [emergencyTarget, setEmergencyTarget] = useState(0);
   const [depositAmt, setDepositAmt] = useState('');
   const [editingTarget, setEditingTarget] = useState(false);
-  const [targetInput, setTargetInput] = useState('24000000');
+  const [targetInput, setTargetInput] = useState('0');
 
   useEffect(() => {
     try {

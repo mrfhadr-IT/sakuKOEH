@@ -49,14 +49,14 @@ export default function UmkmHppStudio({ menus, onUpdateMenuPricing }: UmkmHppStu
   const [newPkgCost, setNewPkgCost] = useState('');
 
   // C. Overhead & Tenaga Kerja per Unit
-  const [laborPerUnit, setLaborPerUnit] = useState(1200);
-  const [utilityPerUnit, setUtilityPerUnit] = useState(450);
-  const [depreciationPerUnit, setDepreciationPerUnit] = useState(350);
+  const [laborPerUnit, setLaborPerUnit] = useState(0);
+  const [utilityPerUnit, setUtilityPerUnit] = useState(0);
+  const [depreciationPerUnit, setDepreciationPerUnit] = useState(0);
 
   // Simulasi Target Margin & BEP
   const [targetMarginPct, setTargetMarginPct] = useState(40);
-  const [fixedCostMonthly, setFixedCostMonthly] = useState(4500000);
-  const [estDailyQty, setEstDailyQty] = useState(45);
+  const [fixedCostMonthly, setFixedCostMonthly] = useState(0);
+  const [estDailyQty, setEstDailyQty] = useState(0);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Filter tabel bawah

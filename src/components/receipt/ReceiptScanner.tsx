@@ -41,10 +41,51 @@ function fileToBase64(file: File): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => {
       const result = reader.result as string;
-      // Strip the data URI prefix: "data:image/jpeg;base64,..."
       resolve(result.split(',')[1] ?? '');
     };
     reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Resize gambar ke max 1024px dan compress ke JPEG 0.85
+ * agar tidak terlalu besar saat dikirim sebagai base64
+ */
+function resizeAndCompressImage(file: File, maxPx = 1024, quality = 0.85): Promise<{ base64: string; mimeType: string }> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let { width, height } = img;
+
+        // Scale down jika lebih besar dari maxPx
+        if (width > maxPx || height > maxPx) {
+          if (width > height) {
+            height = Math.round((height * maxPx) / width);
+            width = maxPx;
+          } else {
+            width = Math.round((width * maxPx) / height);
+            height = maxPx;
+          }
+        }
+
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) { reject(new Error('Canvas tidak tersedia')); return; }
+        ctx.drawImage(img, 0, 0, width, height);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        const base64 = dataUrl.split(',')[1] ?? '';
+        resolve({ base64, mimeType: 'image/jpeg' });
+      };
+      img.src = e.target?.result as string;
+    };
     reader.readAsDataURL(file);
   });
 }
@@ -99,19 +140,34 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
     setReceipt(null);
 
     try {
-      // Step 1 — read
+      // Step 1 — resize & compress gambar agar tidak terlalu besar
       setLoadingStep(0);
-      const imageBase64 = await fileToBase64(selectedFile);
+      let imageBase64: string;
+      let mimeType: string;
 
-      // Step 2 — analyze
+      try {
+        const compressed = await resizeAndCompressImage(selectedFile, 1200, 0.85);
+        imageBase64 = compressed.base64;
+        mimeType = compressed.mimeType;
+      } catch {
+        // Fallback: pakai base64 asli jika canvas tidak tersedia
+        imageBase64 = await fileToBase64(selectedFile);
+        mimeType = selectedFile.type || 'image/jpeg';
+      }
+
+      if (!imageBase64) {
+        throw new Error('Gagal membaca file gambar. Coba pilih gambar lain.');
+      }
+
+      // Step 2 — kirim ke Gemini AI
       setLoadingStep(1);
       const res = await fetch('/api/receipt/scan', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64, mimeType: selectedFile.type }),
+        body: JSON.stringify({ imageBase64, mimeType }),
       });
 
-      // Step 3 — compose
+      // Step 3 — susun data transaksi
       setLoadingStep(2);
       const json = await res.json();
 
@@ -129,7 +185,8 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
       setEditNote(note);
       setEditDate(parsed.date ?? new Date().toISOString().slice(0, 10));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Terjadi kesalahan tidak diketahui.');
+      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan tidak diketahui.';
+      setError(msg);
     } finally {
       setLoadingStep(-1);
     }

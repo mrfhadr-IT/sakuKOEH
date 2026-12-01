@@ -64,7 +64,7 @@ export async function POST(request: Request) {
     }
 
     // ── Gemini Vision API (gemini-2.0-flash) ─────────────────────────────────
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${geminiKey}`;
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`;
 
     const prompt = `Kamu adalah sistem OCR untuk struk belanja Indonesia. Baca struk ini dan ekstrak data berikut dalam format JSON.
 

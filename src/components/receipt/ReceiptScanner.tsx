@@ -157,8 +157,10 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
   // ─────────────────────────────────────────────────────────────────────────────
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-      <div className="relative w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm p-0 sm:p-4">
+      <div className="relative w-full sm:max-w-md bg-white rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+        style={{ maxHeight: '88dvh' }}
+      >
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
@@ -258,20 +260,20 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
                 </div>
               )}
 
-              {/* Action buttons */}
+              {/* Action buttons — sticky footer agar tidak tertutup widget */}
               {!isLoading && (
-                <div className="flex gap-2">
+                <div className="flex gap-2 pt-1 pb-2">
                   <button
                     type="button"
                     onClick={handleRetake}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition-colors"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-700 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" /> Ambil Ulang
                   </button>
                   <button
                     type="button"
                     onClick={handleScan}
-                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm shadow-emerald-200"
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-sm shadow-emerald-200"
                   >
                     <Sparkles className="w-3.5 h-3.5" /> Proses Struk
                   </button>

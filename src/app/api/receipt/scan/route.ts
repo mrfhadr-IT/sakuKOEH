@@ -206,7 +206,7 @@ function parseOcrText(text: string): Omit<ParsedReceipt, 'rawText'> {
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const { imageBase64, mimeType = 'image/jpeg' } = body as {
+    const { imageBase64, mimeType } = body as {
       imageBase64?: string;
       mimeType?: string;
     };
@@ -214,6 +214,19 @@ export async function POST(request: Request) {
     if (!imageBase64) {
       return NextResponse.json({ error: 'imageBase64 wajib diisi.' }, { status: 400 });
     }
+
+    // Bersihkan base64 — hapus data URI prefix jika ada
+    const cleanBase64 = imageBase64.includes(',')
+      ? imageBase64.split(',')[1]
+      : imageBase64;
+
+    // Validasi base64 string
+    if (!cleanBase64 || cleanBase64.length < 100) {
+      return NextResponse.json({ error: 'Data gambar tidak valid atau terlalu kecil.' }, { status: 400 });
+    }
+
+    // Normalize mimeType
+    const safeMimeType = (mimeType ?? 'image/jpeg').replace(/[^a-z/]/gi, '') || 'image/jpeg';
 
     const visionKey = process.env.GOOGLE_VISION_API_KEY;
 
@@ -241,7 +254,7 @@ export async function POST(request: Request) {
       body: JSON.stringify({
         requests: [
           {
-            image: { content: imageBase64 },
+            image: { content: cleanBase64 },
             features: [{ type: 'DOCUMENT_TEXT_DETECTION', maxResults: 1 }],
             imageContext: { languageHints: ['id', 'en'] },
           },
@@ -253,10 +266,12 @@ export async function POST(request: Request) {
     if (!visionRes.ok) {
       const errText = await visionRes.text();
       console.error('Vision API error:', visionRes.status, errText);
-      return NextResponse.json(
-        { error: `Google Vision API error (${visionRes.status}). Periksa GOOGLE_VISION_API_KEY.` },
-        { status: 502 }
-      );
+      let errMsg = `Google Vision API error (${visionRes.status}).`;
+      try {
+        const errJson = JSON.parse(errText);
+        errMsg = errJson?.error?.message ?? errMsg;
+      } catch { /* ignore */ }
+      return NextResponse.json({ error: errMsg }, { status: 502 });
     }
 
     const visionJson = await visionRes.json();

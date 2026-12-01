@@ -11,11 +11,13 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   Plus,
+  ScanLine,
   Search,
   Store,
   Trash2,
   Wallet,
 } from 'lucide-react';
+import ReceiptScanner, { type ScannedTransaction } from '@/components/receipt/ReceiptScanner';
 
 /**
  * Komponen Transaksi – tersinkron dengan mode dashboard aktif (UMKM, Pelajar, Keluarga),
@@ -53,6 +55,7 @@ export default function Transactions() {
   const [filterCat, setFilterCat] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'in' | 'out'>('all');
   const [showAdd, setShowAdd] = useState<'in' | 'out' | null>(null);
+  const [showScanner, setShowScanner] = useState(false);
   const [newName, setNewName] = useState('');
   const [newAmount, setNewAmount] = useState('');
   const [newCat, setNewCat] = useState('');
@@ -149,6 +152,13 @@ export default function Transactions() {
         // ignore
       }
     }
+  };
+
+  const handleScannerConfirm = (data: ScannedTransaction) => {
+    // addTransaction signature: (type, name, amount, catId, date)
+    const defaultCat = cats[0]?.id ?? 'makan';
+    addTransaction('out', data.note, data.amount, defaultCat, data.transaction_date);
+    setShowScanner(false);
   };
 
   return (
@@ -263,6 +273,13 @@ export default function Transactions() {
           </select>
 
           <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setShowScanner(true)}
+              className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-300 hover:bg-emerald-100 text-emerald-700 font-bold"
+            >
+              <ScanLine className="w-3.5 h-3.5" /> Scan Struk
+            </button>
             <button
               type="button"
               onClick={() => openForm('out')}
@@ -380,6 +397,15 @@ export default function Transactions() {
           })
         )}
       </div>
+
+      {/* ── Receipt Scanner Modal ── */}
+      {showScanner && (
+        <ReceiptScanner
+          activeMode={activeMode}
+          onConfirm={handleScannerConfirm}
+          onClose={() => setShowScanner(false)}
+        />
+      )}
     </section>
   );
 }

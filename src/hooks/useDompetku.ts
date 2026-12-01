@@ -1,5 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import type { AppCategory } from '@/types/database';
+import { auth } from '@/lib/firebase/config';
+import { addTransaction as fbAddTransaction, deleteTransaction as fbDeleteTransaction } from '@/lib/firebase/db';
 
 /**
  * Hook yang memporting logika `script.js` ke dalam React,
@@ -205,12 +207,34 @@ export function useDompetku(category?: AppCategory) {
         ts: Date.now(),
       };
       setTx((prev) => [...prev, newTx]);
+
+      // Sync ke Firestore jika user sudah login
+      const user = auth.currentUser;
+      if (user) {
+        fbAddTransaction(user.uid, {
+          type: type === 'in' ? 'income' : 'expense',
+          amount,
+          note: name.trim(),
+          category_id: categoryId,
+          wallet_id: 'default',
+          app_category: resolvedCategory,
+          transaction_date: date,
+        }).catch((e) => console.warn('[Firestore] addTransaction gagal:', e));
+      }
     },
-    []
+    [resolvedCategory]
   );
 
   const deleteTransaction = useCallback((id: string) => {
     setTx((prev) => prev.filter((t) => t.id !== id));
+
+    // Sync hapus ke Firestore jika user login
+    const user = auth.currentUser;
+    if (user) {
+      fbDeleteTransaction(user.uid, id).catch((e) =>
+        console.warn('[Firestore] deleteTransaction gagal:', e)
+      );
+    }
   }, []);
 
   const setCategoryBudget = useCallback((catId: string, budget: number) => {

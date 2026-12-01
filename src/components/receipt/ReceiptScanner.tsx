@@ -144,12 +144,48 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
       setError('Nominal transaksi tidak valid.');
       return;
     }
-    onConfirm({
+
+    const txData: ScannedTransaction = {
       amount,
       note: editNote.trim() || (receipt?.merchant ?? 'Belanja'),
       transaction_date: editDate || new Date().toISOString().slice(0, 10),
       type: 'out',
-    });
+    };
+
+    // Simpan foto struk ke Firebase Storage jika ada
+    if (selectedFile && typeof window !== 'undefined') {
+      import('firebase/storage').then(({ getStorage, ref, uploadBytes, getDownloadURL }) => {
+        import('@/lib/firebase/config').then(({ auth }) => {
+          const user = auth.currentUser;
+          if (!user) return;
+          const storage = getStorage();
+          const fileRef = ref(
+            storage,
+            `receipts/${user.uid}/${Date.now()}.${selectedFile.name.split('.').pop() ?? 'jpg'}`
+          );
+          uploadBytes(fileRef, selectedFile)
+            .then(() => getDownloadURL(fileRef))
+            .then((url) => {
+              // Simpan transaksi ke Firestore dengan URL foto struk
+              import('@/lib/firebase/db').then(({ addTransaction: fbAdd }) => {
+                fbAdd(user.uid, {
+                  type: 'expense',
+                  amount: txData.amount,
+                  note: txData.note,
+                  category_id: null,
+                  wallet_id: 'default',
+                  app_category: activeMode,
+                  transaction_date: txData.transaction_date,
+                  receipt_url: url,
+                }).catch((err) => console.warn('[Firestore] simpan struk gagal:', err));
+              });
+            })
+            .catch((err) => console.warn('[Storage] upload struk gagal:', err));
+        });
+      });
+    }
+
+    onConfirm(txData);
   };
 
   const isLoading = loadingStep >= 0;

@@ -10,7 +10,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "set-webhook": "npx tsx scripts/set-telegram-webhook.ts"
   },
   "dependencies": {
     "@hookform/resolvers": "^3.9.0",

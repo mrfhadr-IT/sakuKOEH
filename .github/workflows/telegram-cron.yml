@@ -1,0 +1,18 @@
+name: Telegram Daily Summary
+
+on:
+  schedule:
+    # Jam 20:00 WIB = 13:00 UTC
+    - cron: '0 13 * * *'
+  workflow_dispatch: # Bisa dijalankan manual dari GitHub
+
+jobs:
+  send-summary:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger daily summary
+        run: |
+          curl -s -X GET \
+            "${{ secrets.VERCEL_APP_URL }}/api/cron/daily-summary" \
+            -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" \
+            -w "\nHTTP Status: %{http_code}\n"

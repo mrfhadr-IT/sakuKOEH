@@ -46,7 +46,7 @@ export default function AppHeader({ activeCategory, ownedCategories, userFullNam
         {/* Logo + Category Switcher */}
         <div className="flex items-center gap-2">
           <Link href="/dashboard" className="mr-2">
-            <Logo size={28} nameClassName="text-base" />
+            <Logo nameClassName="text-base" />
           </Link>
 
           <div className="relative">

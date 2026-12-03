@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useDompetku } from '@/hooks/useDompetku';
 import { getCategoryConfig } from '@/lib/constants/categories';
+import TelegramConnect from '@/components/settings/TelegramConnect';
 import { formatRupiah } from '@/lib/finance/format';
 import { Settings as SettingsIcon, User, Bell, Download, Trash2, CheckCircle2, Layers, RotateCcw } from 'lucide-react';
 import { clearAllLocalData } from '@/lib/firebase/resetUserData';
@@ -219,6 +220,9 @@ export default function Settings() {
           </p>
         )}
       </div>
+
+      {/* Hubungkan Telegram */}
+      <TelegramConnect />
 
     </div>
   );

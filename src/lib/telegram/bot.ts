@@ -142,7 +142,8 @@ function registerHandlers(bot: Bot<BotContext>) {
     if (!token) {
       const link = await getLinkByChatId(chatId);
       if (link) {
-        const profile = await getBotUserProfile(link.uid);
+        const uid = String(link['uid']);
+        const profile = await getBotUserProfile(uid);
         await ctx.reply(
           `👋 Halo *${escMd(profile?.full_name ?? 'Kamu')}*\\!\n\nAkun SakuKOEH kamu sudah terhubung\\.\nKetik /bantuan untuk lihat perintah\\.`,
           { parse_mode: 'MarkdownV2' }
@@ -192,6 +193,8 @@ function registerHandlers(bot: Bot<BotContext>) {
 
     const link = await getLinkByChatId(String(ctx.chat.id));
     if (!link) {
+      const msgText = ctx.message?.text ?? '';
+      if (msgText.startsWith('/start')) return next();
       if (ctx.message || ctx.callbackQuery) {
         await ctx.reply(
           '🔗 Akun belum terhubung\\.\n\nBuka web SakuKOEH → Pengaturan → Hubungkan Telegram\\.',
@@ -201,7 +204,7 @@ function registerHandlers(bot: Bot<BotContext>) {
       return;
     }
 
-    ctx.uid = link.uid;
+    ctx.uid = String(link['uid']);
     return next();
   });
 

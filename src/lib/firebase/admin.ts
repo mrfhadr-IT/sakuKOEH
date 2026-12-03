@@ -1,16 +1,18 @@
 /**
  * Firebase Admin SDK — singleton untuk server-side only.
- * Pakai firebase-admin v11 (CommonJS compatible).
+ * Menggunakan modular import (firebase-admin v12+).
  */
-import * as admin from 'firebase-admin';
+import { getApps, initializeApp, cert } from 'firebase-admin/app';
+import { getFirestore } from 'firebase-admin/firestore';
+import { getAuth } from 'firebase-admin/auth';
+import type { Firestore } from 'firebase-admin/firestore';
+import type { Auth } from 'firebase-admin/auth';
 
-let initialized = false;
+let adminDb: Firestore | null = null;
+let adminAuth: Auth | null = null;
 
-function initAdmin() {
-  if (initialized || admin.apps.length > 0) {
-    initialized = true;
-    return;
-  }
+function ensureInitialized(): void {
+  if (getApps().length > 0) return;
 
   const projectId = process.env.FIREBASE_PROJECT_ID;
   const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
@@ -19,24 +21,24 @@ function initAdmin() {
 
   if (!projectId || !clientEmail || !privateKey) {
     throw new Error(
-      'Firebase Admin env vars tidak lengkap. Pastikan FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, dan FIREBASE_PRIVATE_KEY sudah diset.'
+      'Firebase Admin env vars tidak lengkap. Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY di Vercel.'
     );
   }
 
-  admin.initializeApp({
-    credential: admin.credential.cert({ projectId, clientEmail, privateKey }),
+  initializeApp({
+    credential: cert({ projectId, clientEmail, privateKey }),
     projectId,
   });
-
-  initialized = true;
 }
 
-export function getAdminDb(): admin.firestore.Firestore {
-  initAdmin();
-  return admin.firestore();
+export function getAdminDb(): Firestore {
+  ensureInitialized();
+  if (!adminDb) adminDb = getFirestore();
+  return adminDb;
 }
 
-export function getAdminAuth(): admin.auth.Auth {
-  initAdmin();
-  return admin.auth();
+export function getAdminAuth(): Auth {
+  ensureInitialized();
+  if (!adminAuth) adminAuth = getAuth();
+  return adminAuth;
 }

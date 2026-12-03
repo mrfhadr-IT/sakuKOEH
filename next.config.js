@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // firebase-admin harus dijalankan sebagai native Node.js module,
+  // bukan di-bundle webpack — ini fix untuk ESM/CJS conflict
+  serverExternalPackages: ['firebase-admin'],
+
   experimental: {
     serverActions: {
       allowedOrigins: ['localhost:3000'],
@@ -9,13 +13,11 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: '*.supabase.co',
-        port: '',
-        pathname: '/storage/v1/object/**',
+        hostname: 'lh3.googleusercontent.com',
       },
       {
         protocol: 'https',
-        hostname: 'lh3.googleusercontent.com', // Google avatar
+        hostname: 'firebasestorage.googleapis.com',
       },
     ],
   },

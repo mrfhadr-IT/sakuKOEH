@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   description: 'Aplikasi pengatur keuangan untuk UMKM, Pelajar, dan Keluarga Indonesia',
   keywords: ['keuangan', 'UMKM', 'pelajar', 'keluarga', 'anggaran', 'tabungan'],
   manifest: '/manifest.json',
-  icons: { icon: '/logo.svg', apple: '/logo.svg' },
+  icons: { icon: '/logo.png', apple: '/logo.png' },
 };
 
 export const viewport: Viewport = {
@@ -21,6 +21,9 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="id" suppressHydrationWarning>
+      <head>
+        <link rel="icon" type="image/png" href="/logo.png" />
+      </head>
       <body className="font-sans" suppressHydrationWarning>
         <AuthProvider>
           {children}

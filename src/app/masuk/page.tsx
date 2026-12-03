@@ -87,7 +87,7 @@ export default function MasukPage() {
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
           <Link href="/" className="inline-block">
-            <Logo size={48} showName={false} />
+            <Logo large showName={false} />
           </Link>
           <h1 className="mt-4 text-xl font-bold text-gray-900">Selamat datang kembali</h1>
           <p className="text-sm text-gray-500 mt-1">Masuk untuk melanjutkan ke SakuKOEH</p>

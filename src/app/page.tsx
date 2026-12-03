@@ -1,5 +1,4 @@
 import Link from 'next/link';
-import Image from 'next/image';
 import { ArrowRight, TrendingUp, GraduationCap, Home, Shield, Smartphone, BarChart3 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -11,7 +10,8 @@ export default async function LandingPage() {
       <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-sm border-b border-gray-100">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
           <span className="text-xl font-extrabold text-gray-900 flex items-center gap-2">
-            <Image src="/logo.svg" alt="SakuKOEH" width={32} height={32} className="rounded-lg" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="Logo aplikasi" width={40} height={40} className="app-logo" />
             SakuKOEH
           </span>
           <div className="flex gap-2">
@@ -33,7 +33,8 @@ export default async function LandingPage() {
             Gratis untuk semua pengguna
           </div>
           <div className="inline-flex items-center gap-2 mb-6">
-            <Image src="/logo.svg" alt="SakuKOEH" width={56} height={56} className="rounded-2xl" />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.png" alt="Logo aplikasi" width={96} height={96} className="app-logo--large" />
           </div>
           <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 leading-tight mb-4">
             Atur Keuangan Lebih<br />

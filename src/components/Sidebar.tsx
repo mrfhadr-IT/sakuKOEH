@@ -62,7 +62,7 @@ export default function Sidebar({ active }: { active?: string }) {
       <div className="mb-4">
         <Link href="/" className="flex items-center gap-2">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="SakuKOEH" width={32} height={32} className="rounded-lg flex-shrink-0" />
+          <img src="/logo.png" alt="Logo aplikasi" width={40} height={40} className="app-logo" />
           <span className="text-xl font-extrabold text-gray-900">SakuKOEH</span>
         </Link>
         <p className="text-xs text-gray-500 mt-0.5">Keuangan Terpadu</p>

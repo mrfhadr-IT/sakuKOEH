@@ -33,7 +33,13 @@ export default function TelegramConnect() {
       const res = await fetch('/api/telegram/generate-link', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json() as LinkStatus;
+      // Selalu coba parse JSON — tangkap error parsing secara eksplisit
+      let data: LinkStatus;
+      try {
+        data = await res.json() as LinkStatus;
+      } catch {
+        data = { linked: false, telegramUsername: null, telegramFirstName: null, linkedAt: null };
+      }
       setStatus(data);
     } catch {
       setStatus({ linked: false, telegramUsername: null, telegramFirstName: null, linkedAt: null });
@@ -56,9 +62,19 @@ export default function TelegramConnect() {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json() as { deepLink: string; error?: string };
-      if (!res.ok) throw new Error(data.error ?? 'Gagal generate kode');
-      setDeepLink(data.deepLink);
+
+      let data: { deepLink?: string; error?: string };
+      try {
+        data = await res.json();
+      } catch {
+        // Server crash tanpa JSON response
+        throw new Error(`Server error (${res.status}). Pastikan env vars Firebase Admin sudah diset di Vercel.`);
+      }
+
+      if (!res.ok || data.error) {
+        throw new Error(data.error ?? `Server error (${res.status})`);
+      }
+      setDeepLink(data.deepLink!);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Terjadi kesalahan');
     } finally {

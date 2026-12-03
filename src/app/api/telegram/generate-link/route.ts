@@ -40,7 +40,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     });
   } catch (err) {
     console.error('[generate-link] error:', err);
-    return NextResponse.json({ error: 'Gagal membuat kode linking.' }, { status: 500 });
+    // Pastikan selalu return JSON valid — jangan biarkan server crash tanpa response
+    const message = err instanceof Error ? err.message : 'Gagal membuat kode linking.';
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }
 

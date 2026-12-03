@@ -9,6 +9,7 @@ import { signUpWithEmail, signInWithGoogle } from '@/lib/firebase/auth';
 import { useAuth } from '@/lib/firebase/AuthContext';
 import { getUserProfile } from '@/lib/firebase/db';
 import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import Logo from '@/components/Logo';
 
 export default function DaftarPage() {
   const router = useRouter();
@@ -98,7 +99,9 @@ export default function DaftarPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <Link href="/" className="text-2xl font-extrabold text-gray-900">💰 sakuKOEH</Link>
+          <Link href="/" className="inline-block">
+            <Logo size={48} showName={false} />
+          </Link>
           <h1 className="mt-4 text-xl font-bold text-gray-900">Buat akun baru</h1>
           <p className="text-sm text-gray-500 mt-1">Gratis, tidak perlu kartu kredit</p>
         </div>

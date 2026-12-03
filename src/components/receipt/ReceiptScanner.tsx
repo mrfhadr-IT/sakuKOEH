@@ -258,7 +258,8 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 flex-shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-xl">🧾</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo.svg" alt="SakuKOEH" width={28} height={28} className="rounded-lg flex-shrink-0" />
             <div>
               <h2 className="text-sm font-extrabold text-gray-900">Smart Receipt Scanner</h2>
               <p className="text-[11px] text-gray-400">Scan struk → otomatis jadi transaksi</p>

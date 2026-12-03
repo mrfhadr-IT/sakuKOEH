@@ -9,6 +9,7 @@ import { signInWithEmail, signInWithGoogle } from '@/lib/firebase/auth';
 import { useAuth } from '@/lib/firebase/AuthContext';
 import { getUserProfile } from '@/lib/firebase/db';
 import { AlertCircle, Loader2, Eye, EyeOff } from 'lucide-react';
+import Logo from '@/components/Logo';
 
 async function redirectAfterLogin(uid: string, router: ReturnType<typeof useRouter>) {
   try {
@@ -85,9 +86,11 @@ export default function MasukPage() {
     <div className="min-h-screen flex flex-col items-center justify-center bg-gray-50 px-4 py-12">
       <div className="w-full max-w-sm">
         <div className="text-center mb-8">
-          <Link href="/" className="text-2xl font-extrabold text-gray-900">💰 sakuKOEH</Link>
+          <Link href="/" className="inline-block">
+            <Logo size={48} showName={false} />
+          </Link>
           <h1 className="mt-4 text-xl font-bold text-gray-900">Selamat datang kembali</h1>
-          <p className="text-sm text-gray-500 mt-1">Masuk untuk melanjutkan</p>
+          <p className="text-sm text-gray-500 mt-1">Masuk untuk melanjutkan ke SakuKOEH</p>
         </div>
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
           <button

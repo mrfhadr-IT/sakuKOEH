@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { TrendingUp, GraduationCap, Home, ChevronDown, User, LogOut, PlusSquare } from 'lucide-react';
+import Logo from '@/components/Logo';
 import { updateUserProfile } from '@/lib/firebase/db';
 import { signOut } from '@/lib/firebase/auth';
 import type { AppCategory } from '@/types/database';
@@ -44,7 +45,9 @@ export default function AppHeader({ activeCategory, ownedCategories, userFullNam
       <div className="max-w-2xl mx-auto px-4 h-14 flex items-center justify-between">
         {/* Logo + Category Switcher */}
         <div className="flex items-center gap-2">
-          <Link href="/dashboard" className="text-base font-extrabold text-gray-900 mr-2">💰 sakuKOEH</Link>
+          <Link href="/dashboard" className="mr-2">
+            <Logo size={28} nameClassName="text-base" />
+          </Link>
 
           <div className="relative">
             <button

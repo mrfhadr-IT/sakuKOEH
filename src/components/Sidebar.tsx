@@ -60,9 +60,10 @@ export default function Sidebar({ active }: { active?: string }) {
   return (
     <div className="p-4 flex flex-col h-full text-gray-900">
       <div className="mb-4">
-        <Link href="/" className="text-xl font-extrabold text-gray-900 flex items-center gap-2">
-          <span>💰</span>
-          <span>sakuKOEH</span>
+        <Link href="/" className="flex items-center gap-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo.svg" alt="SakuKOEH" width={32} height={32} className="rounded-lg flex-shrink-0" />
+          <span className="text-xl font-extrabold text-gray-900">SakuKOEH</span>
         </Link>
         <p className="text-xs text-gray-500 mt-0.5">Keuangan Terpadu</p>
       </div>

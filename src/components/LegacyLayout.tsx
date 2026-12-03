@@ -1,6 +1,7 @@
 import React, { ReactNode } from 'react';
 import Link from 'next/link';
 import Sidebar from './Sidebar';
+import Logo from '@/components/Logo';
 
 interface LegacyLayoutProps {
   children: ReactNode;
@@ -19,7 +20,7 @@ export default function LegacyLayout({ children }: LegacyLayoutProps) {
         {/* Mobile Top Bar */}
         <header className="md:hidden sticky top-0 z-30 bg-white border-b border-gray-200 px-4 h-14 flex items-center justify-between">
           <Link href="/" className="text-lg font-extrabold text-gray-900">
-            💰 sakuKOEH
+            <Logo size={28} nameClassName="text-lg" />
           </Link>
           <div className="flex items-center gap-2 text-xs font-semibold">
             <Link href="/dashboard" className="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-800">

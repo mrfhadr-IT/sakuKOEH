@@ -4,11 +4,11 @@ import AiChatWidget from '@/components/AiChatWidget';
 import { AuthProvider } from '@/lib/firebase/AuthContext';
 
 export const metadata: Metadata = {
-  title: { default: 'sakuKOEH', template: '%s | sakuKOEH' },
+  title: { default: 'SakuKOEH', template: '%s | SakuKOEH' },
   description: 'Aplikasi pengatur keuangan untuk UMKM, Pelajar, dan Keluarga Indonesia',
   keywords: ['keuangan', 'UMKM', 'pelajar', 'keluarga', 'anggaran', 'tabungan'],
   manifest: '/manifest.json',
-  icons: { icon: '/favicon.ico', apple: '/apple-touch-icon.png' },
+  icons: { icon: '/logo.svg', apple: '/logo.svg' },
 };
 
 export const viewport: Viewport = {

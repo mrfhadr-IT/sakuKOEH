@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 import { ArrowRight, TrendingUp, GraduationCap, Home, Shield, Smartphone, BarChart3 } from 'lucide-react';
 
 export const dynamic = 'force-dynamic';
@@ -9,8 +10,9 @@ export default async function LandingPage() {
       {/* Header */}
       <header className="sticky top-0 z-50 bg-white/80 backdrop-blur-sm border-b border-gray-100">
         <div className="max-w-6xl mx-auto px-4 h-14 flex items-center justify-between">
-          <span className="text-xl font-extrabold text-gray-900">
-            💰 sakuKOEH
+          <span className="text-xl font-extrabold text-gray-900 flex items-center gap-2">
+            <Image src="/logo.svg" alt="SakuKOEH" width={32} height={32} className="rounded-lg" />
+            SakuKOEH
           </span>
           <div className="flex gap-2">
             <Link href="/masuk" className="px-4 py-2 text-sm font-medium text-gray-700 hover:text-gray-900 transition-colors">
@@ -29,6 +31,9 @@ export default async function LandingPage() {
           <div className="inline-flex items-center gap-2 bg-emerald-50 text-emerald-700 text-sm font-medium px-4 py-1.5 rounded-full mb-6">
             <span className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse" />
             Gratis untuk semua pengguna
+          </div>
+          <div className="inline-flex items-center gap-2 mb-6">
+            <Image src="/logo.svg" alt="SakuKOEH" width={56} height={56} className="rounded-2xl" />
           </div>
           <h1 className="text-4xl md:text-5xl font-extrabold text-gray-900 leading-tight mb-4">
             Atur Keuangan Lebih<br />
@@ -130,7 +135,7 @@ export default async function LandingPage() {
       </main>
 
       <footer className="border-t border-gray-100 py-6 text-center text-sm text-gray-400">
-        © {new Date().getFullYear()} sakuKOEH — Aplikasi pengatur keuangan Indonesia
+        © {new Date().getFullYear()} SakuKOEH — Aplikasi pengatur keuangan Indonesia
       </footer>
     </div>
   );

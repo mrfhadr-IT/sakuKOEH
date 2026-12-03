@@ -1,22 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 345 345" width="345" height="345">
-  <!-- Background rounded rectangle -->
-  <rect width="345" height="345" rx="60" ry="60" fill="#112B34"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 500" width="500" height="500">
+  <!-- Background -->
+  <rect width="500" height="500" rx="90" ry="90" fill="#1a2e3b"/>
 
-  <!-- Bar kiri (biru muda) -->
-  <path d="M68 240 Q68 200 88 200 L118 200 Q138 200 138 240 L138 265 Q138 270 133 270 L73 270 Q68 270 68 265 Z" fill="#6BAED6" stroke="none"/>
-  <rect x="68" y="135" width="70" height="70" rx="35" ry="35" fill="#6BAED6"/>
+  <!-- Bar kiri (biru) - bentuk n, paling pendek -->
+  <path d="M68 390 L68 295
+             Q68 240 103 240
+             Q138 240 138 295
+             L138 320
+             Q138 275 173 275
+             Q208 275 208 320
+             L208 390"
+        fill="none" stroke="#6BAED6" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Bar tengah (hijau tosca) -->
-  <path d="M148 240 Q148 185 168 185 L198 185 Q218 185 218 240 L218 265 Q218 270 213 270 L153 270 Q148 270 148 265 Z" fill="#3DB89A" stroke="none"/>
-  <rect x="148" y="108" width="70" height="70" rx="35" ry="35" fill="#3DB89A"/>
+  <!-- Bar tengah (hijau tosca) - sedang -->
+  <path d="M178 390 L178 265
+             Q178 210 213 210
+             Q248 210 248 265
+             L248 295
+             Q248 250 283 250
+             Q318 250 318 295
+             L318 390"
+        fill="none" stroke="#3DB89A" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Bar kanan (oranye/amber) -->
-  <path d="M228 240 Q228 165 248 165 L278 165 Q298 165 298 240 L298 265 Q298 270 293 270 L233 270 Q228 270 228 265 Z" fill="#E5A25A" stroke="none"/>
-  <rect x="228" y="85" width="70" height="70" rx="35" ry="35" fill="#E5A25A"/>
+  <!-- Bar kanan (oranye) - paling tinggi -->
+  <path d="M288 390 L288 185
+             Q288 130 323 130
+             Q358 130 358 185
+             L358 240
+             Q358 195 393 195
+             Q428 195 428 240
+             L428 320"
+        fill="none" stroke="#E5A25A" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
 
-  <!-- Garis putih melengkung di bawah -->
-  <path d="M50 275 Q140 240 290 220" stroke="white" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <!-- Garis melengkung putih dari kiri ke kanan (naik ke atas kanan) -->
+  <path d="M55 400 Q200 380 350 345 Q390 335 418 318"
+        fill="none" stroke="white" stroke-width="18" stroke-linecap="round"/>
 
   <!-- Titik putih di ujung kanan garis -->
-  <circle cx="290" cy="220" r="12" fill="white"/>
+  <circle cx="418" cy="318" r="16" fill="white"/>
 </svg>

@@ -5,6 +5,8 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import type { AppCategory } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
+import { auth } from '@/lib/firebase/config';
+import { updateUserProfile } from '@/lib/firebase/db';
 
 export default function Sidebar({ active }: { active?: string }) {
   const pathname = usePathname();
@@ -12,15 +14,21 @@ export default function Sidebar({ active }: { active?: string }) {
   const [activeCategory, setActiveCategory] = useState<AppCategory>('pelajar');
 
   useEffect(() => {
+    let detected: AppCategory | null = null;
     if (pathname?.includes('/dashboard/umkm')) {
-      setActiveCategory('umkm');
-      localStorage.setItem('sakukita.active_category', 'umkm');
+      detected = 'umkm';
     } else if (pathname?.includes('/dashboard/pelajar')) {
-      setActiveCategory('pelajar');
-      localStorage.setItem('sakukita.active_category', 'pelajar');
+      detected = 'pelajar';
     } else if (pathname?.includes('/dashboard/keluarga')) {
-      setActiveCategory('keluarga');
-      localStorage.setItem('sakukita.active_category', 'keluarga');
+      detected = 'keluarga';
+    }
+
+    if (detected) {
+      setActiveCategory(detected);
+      localStorage.setItem('sakukita.active_category', detected);
+      if (auth.currentUser) {
+        updateUserProfile(auth.currentUser.uid, { active_category: detected }).catch(() => {});
+      }
     } else {
       try {
         const saved = localStorage.getItem('sakukita.active_category') as AppCategory | null;

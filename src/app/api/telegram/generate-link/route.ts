@@ -40,7 +40,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       token: rawToken,
       expiresInMinutes: 10,
       alreadyLinked: !!existingLink,
-      linkedUsername: existingLink?.['telegramUsername'] ?? null,
+      linkedUsername: existingLink?.telegramUsername ?? null,
     });
   } catch (err) {
     const message = formatAdminError(err);
@@ -64,9 +64,10 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
 
     return NextResponse.json({
       linked: !!link,
-      telegramUsername: link?.['telegramUsername'] ?? null,
-      telegramFirstName: link?.['telegramFirstName'] ?? null,
-      linkedAt: link?.['linkedAt'] ?? null,
+      telegramUserId: link?.telegramUserId ?? null,
+      telegramUsername: link?.telegramUsername ?? null,
+      telegramFirstName: link?.telegramFirstName ?? null,
+      linkedAt: link?.linkedAt ?? null,
     });
   } catch (err) {
     console.error('[generate-link GET] error:', err);

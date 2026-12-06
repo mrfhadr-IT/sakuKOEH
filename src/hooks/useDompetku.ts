@@ -1,11 +1,22 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
+import { onAuthStateChanged, type User } from 'firebase/auth';
 import type { AppCategory } from '@/types/database';
 import { auth } from '@/lib/firebase/config';
-import { addTransaction as fbAddTransaction, deleteTransaction as fbDeleteTransaction } from '@/lib/firebase/db';
+import {
+  setTransactionWithId as fbSetTransactionWithId,
+  deleteTransaction as fbDeleteTransaction,
+  subscribeTransactions,
+  type Transaction as FbTransaction,
+} from '@/lib/firebase/db';
+import {
+  DEFAULT_EXPENSE_CATEGORIES,
+  DEFAULT_INCOME_CATEGORIES,
+} from '@/lib/constants/categories';
 
 /**
- * Hook yang memporting logika `script.js` ke dalam React,
- * kini mendukung pemisahan data per kategori (`umkm`, `pelajar`, `keluarga`).
+ * Hook pengelolaan keuangan per mode (`umkm`, `pelajar`, `keluarga`),
+ * tersinkronisasi secara realtime dengan Firebase Firestore saat user login
+ * dan tetap menyimpan cache lokal di localStorage.
  */
 
 export interface Category {
@@ -55,64 +66,53 @@ export interface Transaction {
   ts: number; // timestamp milis
 }
 
-const DEFAULT_CATS: Record<AppCategory, Category[]> = {
-  umkm: [
-    { id: 'bahan', n: 'Bahan Baku', s: 'Stok & Supplier', ic: '📦', b: 0, c: '#059669' },
-    { id: 'operasional', n: 'Operasional', s: 'Listrik, Gas & Sewa', ic: '⚡', b: 0, c: '#0d9488' },
-    { id: 'gaji', n: 'Gaji Karyawan', s: 'Upah & Lembur', ic: '👥', b: 0, c: '#0284c7' },
-    { id: 'marketing', n: 'Promosi & Iklan', s: 'Sosmed & Kemasan', ic: '📣', b: 0, c: '#7c3aed' },
-    { id: 'lain_umkm', n: 'Lain-lain Usaha', s: 'Biaya Tak Terduga', ic: '🧾', b: 0, c: '#64748b' },
-  ],
-  pelajar: [
-    { id: 'makan', n: 'Makan', s: 'Kantin & Kost', ic: '🍴', b: 0, c: '#c97a00' },
-    { id: 'jajan', n: 'Jajan & Kafe', s: 'Kopi & Cemilan', ic: '☕', b: 0, c: '#e09900' },
-    { id: 'kuliah', n: 'Kuliah', s: 'Fotokopi & Modul', ic: '📘', b: 0, c: '#4f7ba3' },
-    { id: 'transport', n: 'Transport', s: 'KRL & Ojol', ic: '🚆', b: 0, c: '#1fa982' },
-    { id: 'belanja', n: 'Belanja', s: 'Skincare & Kos', ic: '🛍', b: 0, c: '#5b7a99' },
-  ],
-  keluarga: [
-    { id: 'dapur', n: 'Belanja Dapur', s: 'Sembako & Masak', ic: '🛒', b: 0, c: '#d97706' },
-    { id: 'tagihan', n: 'Tagihan Rutin', s: 'Listrik, Air & WiFi', ic: '💡', b: 0, c: '#ea580c' },
-    { id: 'sekolah', n: 'Pendidikan Anak', s: 'SPP & Perlengkapan', ic: '🎒', b: 0, c: '#2563eb' },
-    { id: 'kesehatan', n: 'Kesehatan', s: 'Obat & Asuransi', ic: '🏥', b: 0, c: '#dc2626' },
-    { id: 'keluarga_lain', n: 'Rekreasi & Lainnya', s: 'Akhir Pekan', ic: '🏡', b: 0, c: '#65a30d' },
-  ],
-};
-
-const DEFAULT_INC_CATS: Record<AppCategory, IncCategory[]> = {
-  umkm: [
-    { id: 'penjualan', n: 'Penjualan Produk', ic: '🛍️' },
-    { id: 'jasa', n: 'Pendapatan Jasa', ic: '🛠️' },
-    { id: 'modal', n: 'Tambahan Modal', ic: '🏦' },
-    { id: 'lain', n: 'Lainnya', ic: '➕' },
-  ],
-  pelajar: [
-    { id: 'kiriman', n: 'Kiriman Ortu', ic: '💵' },
-    { id: 'gaji', n: 'Gaji / Part-time', ic: '💼' },
-    { id: 'beasiswa', n: 'Beasiswa', ic: '🎓' },
-    { id: 'lain', n: 'Lainnya', ic: '➕' },
-  ],
-  keluarga: [
-    { id: 'gaji_utama', n: 'Gaji Bulanan', ic: '💼' },
-    { id: 'usaha_sampingan', n: 'Usaha Sampingan', ic: '🏡' },
-    { id: 'bonus', n: 'Bonus / THR', ic: '🎁' },
-    { id: 'lain', n: 'Lainnya', ic: '➕' },
-  ],
-};
-
 function getStorageKey(category: AppCategory) {
   return `dompetku.v1.${category}`;
+}
+
+function mapFirestoreToLocalTx(remote: FbTransaction, category: AppCategory): Transaction | null {
+  if (!remote.id || remote.type === 'transfer') return null;
+  const txType: 'in' | 'out' = remote.type === 'income' ? 'in' : 'out';
+  const defaultCat =
+    txType === 'in'
+      ? DEFAULT_INCOME_CATEGORIES[category][0]?.id ?? 'lain'
+      : DEFAULT_EXPENSE_CATEGORIES[category][0]?.id ?? 'lain';
+
+  let ts = Date.parse(remote.transaction_date || '');
+  if (isNaN(ts)) ts = Date.now();
+  if (remote.created_at && typeof remote.created_at.toMillis === 'function') {
+    ts = remote.created_at.toMillis();
+  }
+
+  return {
+    id: remote.id,
+    type: txType,
+    n: remote.note?.trim() || (txType === 'in' ? 'Pemasukan' : 'Pengeluaran'),
+    c: remote.category_id || defaultCat,
+    a: Number(remote.amount) || 0,
+    d: remote.transaction_date || new Date().toISOString().slice(0, 10),
+    ts,
+  };
 }
 
 export function useDompetku(category?: AppCategory) {
   const [resolvedCategory, setResolvedCategory] = useState<AppCategory>(category ?? 'pelajar');
   const [hydrated, setHydrated] = useState(false);
+  const [authUser, setAuthUser] = useState<User | null>(() => auth.currentUser);
 
   const [S, setS] = useState<Setting>({ name: 'Pengguna', warn: 75, theme: 'auto', alok: 0 });
-  const [cats, setCats] = useState<Category[]>(DEFAULT_CATS[category ?? 'pelajar']);
-  const [incCats, setIncCats] = useState<IncCategory[]>(DEFAULT_INC_CATS[category ?? 'pelajar']);
+  const [cats, setCats] = useState<Category[]>(DEFAULT_EXPENSE_CATEGORIES[category ?? 'pelajar']);
+  const [incCats, setIncCats] = useState<IncCategory[]>(DEFAULT_INCOME_CATEGORIES[category ?? 'pelajar']);
   const [tx, setTx] = useState<Transaction[]>([]);
   const [targets, setTargets] = useState<Target[]>([]);
+
+  // Optimistic local write buffer agar transaksi baru langsung tampil sebelum snapshot Firestore balik
+  const pendingLocalTxRef = useRef<Map<string, Transaction>>(new Map());
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (u) => setAuthUser(u));
+    return unsub;
+  }, []);
 
   // Tentukan kategori aktif jika tidak dikirim via props
   useEffect(() => {
@@ -130,11 +130,11 @@ export function useDompetku(category?: AppCategory) {
     }
   }, [category]);
 
-  // Load dari localStorage saat kategori siap & saat ada update eksternal (mis. dari AI Widget)
+  // Load dari localStorage saat kategori siap & saat ada update eksternal
   const loadFromStorage = useCallback(() => {
     const key = getStorageKey(resolvedCategory);
-    const defaultCats = DEFAULT_CATS[resolvedCategory];
-    setIncCats(DEFAULT_INC_CATS[resolvedCategory]);
+    const defaultCats = DEFAULT_EXPENSE_CATEGORIES[resolvedCategory];
+    setIncCats(DEFAULT_INCOME_CATEGORIES[resolvedCategory]);
 
     try {
       const raw = localStorage.getItem(key);
@@ -160,7 +160,7 @@ export function useDompetku(category?: AppCategory) {
       if (Array.isArray(data.incCats) && data.incCats.length > 0) {
         setIncCats(data.incCats);
       } else {
-        setIncCats(DEFAULT_INC_CATS[resolvedCategory]);
+        setIncCats(DEFAULT_INCOME_CATEGORIES[resolvedCategory]);
       }
     } catch (e) {
       console.error('Failed to load dompetku data', e);
@@ -175,6 +175,29 @@ export function useDompetku(category?: AppCategory) {
     window.addEventListener('sakukita-data-updated', handler);
     return () => window.removeEventListener('sakukita-data-updated', handler);
   }, [loadFromStorage]);
+
+  // Realtime sync dari Firebase Firestore (termasuk transaksi dari Telegram Bot)
+  useEffect(() => {
+    if (!authUser) return;
+
+    const unsub = subscribeTransactions(authUser.uid, resolvedCategory, (remoteRows) => {
+      const mapped = remoteRows
+        .map((r) => mapFirestoreToLocalTx(r, resolvedCategory))
+        .filter((x): x is Transaction => x !== null);
+
+      const remoteIds = new Set(mapped.map((m) => m.id));
+      // Bersihkan buffer optimistic yang sudah dikonfirmasi oleh snapshot Firestore
+      for (const id of Array.from(pendingLocalTxRef.current.keys())) {
+        if (remoteIds.has(id)) pendingLocalTxRef.current.delete(id);
+      }
+
+      const merged = [...mapped, ...Array.from(pendingLocalTxRef.current.values())];
+      merged.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+      setTx(merged);
+    });
+
+    return () => unsub();
+  }, [authUser, resolvedCategory]);
 
   // Simpan ke localStorage setiap state berubah (setelah initial load)
   useEffect(() => {
@@ -193,12 +216,13 @@ export function useDompetku(category?: AppCategory) {
     } catch (e) {
       console.error('Failed to save dompetku data', e);
     }
-  }, [S, tx, targets, cats, resolvedCategory, hydrated]);
+  }, [S, tx, targets, cats, incCats, resolvedCategory, hydrated]);
 
   const addTransaction = useCallback(
     (type: 'in' | 'out', name: string, amount: number, categoryId: string, date: string) => {
+      const txId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const newTx: Transaction = {
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        id: txId,
         type,
         n: name.trim(),
         c: categoryId,
@@ -206,12 +230,15 @@ export function useDompetku(category?: AppCategory) {
         d: date,
         ts: Date.now(),
       };
-      setTx((prev) => [...prev, newTx]);
 
-      // Sync ke Firestore jika user sudah login
       const user = auth.currentUser;
       if (user) {
-        fbAddTransaction(user.uid, {
+        pendingLocalTxRef.current.set(txId, newTx);
+      }
+      setTx((prev) => [...prev, newTx]);
+
+      if (user) {
+        fbSetTransactionWithId(user.uid, txId, {
           type: type === 'in' ? 'income' : 'expense',
           amount,
           note: name.trim(),
@@ -219,16 +246,20 @@ export function useDompetku(category?: AppCategory) {
           wallet_id: 'default',
           app_category: resolvedCategory,
           transaction_date: date,
-        }).catch((e) => console.warn('[Firestore] addTransaction gagal:', e));
+          source: 'web',
+        }).catch((e) => {
+          pendingLocalTxRef.current.delete(txId);
+          console.warn('[Firestore] addTransaction gagal:', e);
+        });
       }
     },
     [resolvedCategory]
   );
 
   const deleteTransaction = useCallback((id: string) => {
+    pendingLocalTxRef.current.delete(id);
     setTx((prev) => prev.filter((t) => t.id !== id));
 
-    // Sync hapus ke Firestore jika user login
     const user = auth.currentUser;
     if (user) {
       fbDeleteTransaction(user.uid, id).catch((e) =>

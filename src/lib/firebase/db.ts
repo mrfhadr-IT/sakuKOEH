@@ -29,10 +29,12 @@ import {
   getDocs,
   orderBy,
   limit,
+  onSnapshot,
   serverTimestamp,
   Timestamp,
   type DocumentData,
   type QueryConstraint,
+  type Unsubscribe,
 } from 'firebase/firestore';
 import { db } from './config';
 import type { AppCategory } from '@/types/database';
@@ -71,7 +73,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
 }
 
 export async function updateUserProfile(uid: string, data: Partial<UserProfile>) {
-  await updateDoc(userRef(uid), data as DocumentData);
+  await setDoc(userRef(uid), data as DocumentData, { merge: true });
 }
 
 // ── Kategori ──────────────────────────────────────────────────────────────────
@@ -136,6 +138,7 @@ export interface Transaction {
   app_category: AppCategory;
   transaction_date: string;
   receipt_url?: string | null;
+  source?: 'web' | 'telegram';
   created_at?: Timestamp;
 }
 
@@ -151,19 +154,40 @@ export async function getTransactions(uid: string, category: AppCategory, limitC
   return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Transaction));
 }
 
-export async function addTransaction(uid: string, tx: Omit<Transaction, 'id'>) {
-  // Simpan transaksi dan update saldo dompet sekaligus
-  const txRef = await addDoc(subCol(uid, 'transactions'), { ...tx, created_at: serverTimestamp() });
+/**
+ * Subscribe realtime ke transaksi user berdasarkan mode aktif.
+ * Menggunakan single-field query (app_category) agar tidak memerlukan composite index manual.
+ */
+export function subscribeTransactions(
+  uid: string,
+  category: AppCategory,
+  onData: (txs: Transaction[]) => void,
+  onError?: (err: Error) => void
+): Unsubscribe {
+  const q = query(subCol(uid, 'transactions'), where('app_category', '==', category));
+  return onSnapshot(
+    q,
+    (snap) => {
+      const items = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Transaction));
+      onData(items);
+    },
+    (err) => {
+      console.warn('[Firestore] subscribeTransactions error:', err);
+      onError?.(err);
+    }
+  );
+}
 
-  // Update saldo dompet asal
-  const walletSnap = await getDoc(doc(db, 'users', uid, 'wallets', tx.wallet_id));
-  if (walletSnap.exists()) {
-    const currentBalance = (walletSnap.data() as Wallet).balance;
-    const delta = tx.type === 'income' ? tx.amount : -tx.amount;
-    await updateDoc(walletSnap.ref, { balance: currentBalance + delta });
+async function applyWalletDeltaForTx(uid: string, tx: Omit<Transaction, 'id'>) {
+  if (tx.wallet_id && tx.wallet_id !== 'default') {
+    const walletSnap = await getDoc(doc(db, 'users', uid, 'wallets', tx.wallet_id));
+    if (walletSnap.exists()) {
+      const currentBalance = (walletSnap.data() as Wallet).balance;
+      const delta = tx.type === 'income' ? tx.amount : -tx.amount;
+      await updateDoc(walletSnap.ref, { balance: currentBalance + delta });
+    }
   }
 
-  // Update saldo dompet tujuan (transfer)
   if (tx.type === 'transfer' && tx.to_wallet_id) {
     const toSnap = await getDoc(doc(db, 'users', uid, 'wallets', tx.to_wallet_id));
     if (toSnap.exists()) {
@@ -171,7 +195,29 @@ export async function addTransaction(uid: string, tx: Omit<Transaction, 'id'>) {
       await updateDoc(toSnap.ref, { balance: toBalance + tx.amount });
     }
   }
+}
 
+export async function addTransaction(uid: string, tx: Omit<Transaction, 'id'>) {
+  const txRef = await addDoc(subCol(uid, 'transactions'), {
+    ...tx,
+    source: tx.source ?? 'web',
+    created_at: serverTimestamp(),
+  });
+  await applyWalletDeltaForTx(uid, tx);
+  return txRef;
+}
+
+/**
+ * Simpan transaksi dengan ID dokumen tertentu agar ID lokal & ID Firestore identik.
+ */
+export async function setTransactionWithId(uid: string, txId: string, tx: Omit<Transaction, 'id'>) {
+  const txRef = doc(db, 'users', uid, 'transactions', txId);
+  await setDoc(txRef, {
+    ...tx,
+    source: tx.source ?? 'web',
+    created_at: serverTimestamp(),
+  });
+  await applyWalletDeltaForTx(uid, tx);
   return txRef;
 }
 

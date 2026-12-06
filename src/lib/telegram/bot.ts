@@ -3,7 +3,7 @@
  * Import file ini HANYA dari server (Node.js runtime).
  */
 import { Bot, Context, InlineKeyboard } from 'grammy';
-import { getLinkByChatId } from './linking';
+import { getLinkByTelegramId } from './linking';
 import {
   getBotUserProfile,
   getBotWallets,
@@ -13,11 +13,9 @@ import {
   deleteBotTransaction,
   getBotBudgets,
   getBotChildren,
-  isUpdateProcessed,
-  markUpdateProcessed,
 } from './repository';
 import { getSession, setSession, clearSession } from './session';
-import { parseNaturalTransaction } from './parser';
+import { parseAmount, parseTelegramTransaction } from './parser';
 import {
   escMd,
   fmt,
@@ -26,27 +24,46 @@ import {
   formatRekap,
   formatRiwayat,
   formatAnggaran,
-  formatKonfirmasiTx,
 } from './formatter';
+import { classifyTransactionCategory } from '@/lib/constants/categories';
 import { hitungSppStatus } from '@/lib/finance/spp-reminder';
 import { getJakartaDateParts } from '@/lib/finance/engine';
 import type { AppCategory } from '@/types/database';
 
-const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN!;
-
-// Context diperluas dengan uid hasil lookup
 interface BotContext extends Context {
   uid?: string;
 }
 
 let botInstance: Bot<BotContext> | null = null;
+let botInitPromise: Promise<void> | null = null;
 
 export function getBot(): Bot<BotContext> {
+  const token = process.env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!token) {
+    throw new Error('TELEGRAM_BOT_TOKEN belum diset di environment variables.');
+  }
   if (!botInstance) {
-    botInstance = new Bot<BotContext>(BOT_TOKEN);
+    botInstance = new Bot<BotContext>(token);
     registerHandlers(botInstance);
   }
   return botInstance;
+}
+
+/**
+ * Pastikan grammY Bot sudah memanggil init() sebelum handleUpdate() pada serverless webhook.
+ */
+export async function getInitializedBot(): Promise<Bot<BotContext>> {
+  const bot = getBot();
+  if (!bot.isInited()) {
+    if (!botInitPromise) {
+      botInitPromise = bot.init().catch((err) => {
+        botInitPromise = null;
+        throw err;
+      });
+    }
+    await botInitPromise;
+  }
+  return bot;
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -80,78 +97,129 @@ function errMsg(e: unknown): string {
   return '⚠️ Terjadi kesalahan. Coba lagi atau buka web SakuKOEH.';
 }
 
+function formatNominalPlain(amount: number): string {
+  return `Rp${Math.round(amount).toLocaleString('id-ID')}`;
+}
+
+async function saveAndConfirmTransaction(
+  ctx: BotContext,
+  uid: string,
+  params: {
+    type: 'income' | 'expense';
+    amount: number;
+    description: string;
+    categoryId: string;
+    categoryLabel: string;
+    transactionDate: string;
+  }
+): Promise<void> {
+  const profile = await getBotUserProfile(uid);
+  const category = profile?.active_category ?? 'pelajar';
+  const wallets = await getBotWallets(uid, category);
+  const walletId = wallets[0]?.id ?? 'default';
+
+  try {
+    await addBotTransaction(uid, {
+      type: params.type,
+      amount: params.amount,
+      note: params.description,
+      description: params.description,
+      category_id: params.categoryId,
+      category: params.categoryLabel,
+      wallet_id: walletId,
+      app_category: category,
+      transaction_date: params.transactionDate,
+      date: params.transactionDate,
+      source: 'telegram',
+    });
+  } catch (err) {
+    console.error('[bot] Gagal menyimpan transaksi ke Firestore:', err);
+    await ctx.reply('Maaf, transaksi belum berhasil disimpan. Silakan coba kembali.');
+    return;
+  }
+
+  const jenisLabel = params.type === 'income' ? 'Pemasukan' : 'Pengeluaran';
+  await ctx.reply(
+    [
+      'Transaksi berhasil dicatat!',
+      `Kategori: ${params.categoryLabel}`,
+      `Jenis: ${jenisLabel}`,
+      `Nominal: ${formatNominalPlain(params.amount)}`,
+      `Deskripsi: ${params.description}`,
+      `Tanggal: ${params.transactionDate}`,
+      'Transaksi sudah masuk ke akun sakuKOEH kamu.',
+    ].join('\n')
+  );
+}
+
 // ── Handler utama untuk catat transaksi ───────────────────────────────────────
 
 async function processCatatText(ctx: BotContext, text: string): Promise<void> {
   const uid = ctx.uid;
-  if (!uid || !ctx.chat) return;
+  const senderId = ctx.from?.id ?? ctx.chat?.id;
+  if (!uid || !senderId) return;
 
-  const parsed = parseNaturalTransaction(text);
-  if (!parsed) {
+  const profile = await getBotUserProfile(uid);
+  const activeMode: AppCategory = profile?.active_category ?? 'pelajar';
+
+  const outcome = parseTelegramTransaction(text, activeMode);
+
+  if (outcome.status === 'unrecognized') {
     await ctx.reply(
-      '❓ Format tidak dikenali\\.\n\nContoh:\n`makan 25rb`\n`\\+gaji 5jt`\n`parkir 5000`',
-      { parse_mode: 'MarkdownV2' }
+      [
+        'Maaf, saya belum memahami pesan tersebut.',
+        '',
+        'Contoh pencatatan transaksi:',
+        '• Pengeluaran makan 20k',
+        '• Beli bensin 30 ribu',
+        '• Pemasukan freelance 500000',
+        '• Bayar listrik 150 ribu',
+        '',
+        'Ketik /bantuan untuk melihat semua perintah.',
+      ].join('\n')
     );
     return;
   }
 
-  const profile = await getBotUserProfile(uid);
-  const category = profile?.active_category ?? 'pelajar';
-  const wallets = await getBotWallets(uid, category);
-
-  if (wallets.length === 0) {
-    await ctx.reply('📭 Belum ada dompet\\. Buka web SakuKOEH untuk menambahkan dompet\\.', {
-      parse_mode: 'MarkdownV2',
+  if (outcome.status === 'incomplete') {
+    await setSession(String(senderId), `clarify_${outcome.missing}`, {
+      ...outcome.partial,
+      activeMode,
     });
+    await ctx.reply(outcome.prompt);
     return;
   }
 
-  const defaultWallet = wallets[0];
-  const today = todayStr();
-
-  const txData = {
-    type: parsed.type as 'income' | 'expense',
-    amount: parsed.amount,
-    note: parsed.note,
-    category_id: null as string | null,
-    wallet_id: defaultWallet.id,
-    app_category: category,
-    transaction_date: today,
-    source: 'telegram' as const,
-  };
-
-  const keyboard = new InlineKeyboard()
-    .text('✅ Simpan', `tx_confirm:${encodeURIComponent(JSON.stringify(txData))}`)
-    .text('❌ Batal', 'tx_cancel');
-
-  await ctx.reply(
-    formatKonfirmasiTx(txData.type, txData.amount, txData.note, defaultWallet.name, today),
-    { parse_mode: 'MarkdownV2', reply_markup: keyboard }
-  );
+  await clearSession(String(senderId));
+  await saveAndConfirmTransaction(ctx, uid, {
+    type: outcome.type,
+    amount: outcome.amount,
+    description: outcome.description,
+    categoryId: outcome.categoryId,
+    categoryLabel: outcome.categoryLabel,
+    transactionDate: outcome.transactionDate,
+  });
 }
 
 // ── Register semua handler ────────────────────────────────────────────────────
 
 function registerHandlers(bot: Bot<BotContext>) {
-
   // ── /start ──────────────────────────────────────────────────────────────────
   bot.command('start', async (ctx) => {
     const token = ctx.match?.trim();
+    const telegramUserId = String(ctx.from?.id ?? ctx.chat.id);
     const chatId = String(ctx.chat.id);
 
     if (!token) {
-      const link = await getLinkByChatId(chatId);
+      const link = await getLinkByTelegramId(telegramUserId);
       if (link) {
-        const uid = String(link['uid']);
-        const profile = await getBotUserProfile(uid);
+        const profile = await getBotUserProfile(link.uid);
         await ctx.reply(
-          `👋 Halo *${escMd(profile?.full_name ?? 'Kamu')}*\\!\n\nAkun SakuKOEH kamu sudah terhubung\\.\nKetik /bantuan untuk lihat perintah\\.`,
-          { parse_mode: 'MarkdownV2' }
+          `👋 Halo ${profile?.full_name ?? 'Kamu'}!\n\nAkun SakuKOEH kamu sudah terhubung.\nKetik /bantuan untuk lihat perintah.`
         );
       } else {
         await ctx.reply(
-          '👋 Halo\\! Ini bot *SakuKOEH*\\.\n\nBuka web SakuKOEH → Pengaturan → Hubungkan Telegram untuk mendapatkan kode linking\\.',
-          { parse_mode: 'MarkdownV2' }
+          '👋 Halo! Ini bot SakuKOEH.\n\nBuka web SakuKOEH → Pengaturan → Hubungkan Telegram untuk menghubungkan akun kamu.'
         );
       }
       return;
@@ -160,6 +228,7 @@ function registerHandlers(bot: Bot<BotContext>) {
     const { consumeLinkToken } = await import('./linking');
     const result = await consumeLinkToken(
       token,
+      telegramUserId,
       chatId,
       ctx.from?.username ?? null,
       ctx.from?.first_name ?? null
@@ -171,40 +240,39 @@ function registerHandlers(bot: Bot<BotContext>) {
           ? '⏰ Kode sudah kedaluwarsa. Generate kode baru di web SakuKOEH.'
           : result.error === 'already_used'
             ? '⚠️ Kode ini sudah pernah dipakai.'
-            : '❌ Kode tidak valid.';
+            : result.error === 'already_linked_other'
+              ? '⚠️ Akun Telegram ini sudah terhubung ke akun SakuKOEH lain. Putuskan koneksi lama terlebih dahulu.'
+              : '❌ Kode tidak valid.';
       await ctx.reply(msg);
       return;
     }
 
     const profile = await getBotUserProfile(result.uid!);
     await ctx.reply(
-      `✅ Berhasil terhubung\\!\n\nHalo *${escMd(profile?.full_name ?? 'Kamu')}*\\!\nKetik /bantuan untuk lihat perintah\\.`,
-      { parse_mode: 'MarkdownV2' }
+      `✅ Berhasil terhubung!\n\nHalo ${profile?.full_name ?? 'Kamu'}!\nSekarang kamu bisa langsung mencatat transaksi lewat chat ini, contoh: "Pengeluaran makan 20k".\nKetik /bantuan untuk lihat semua perintah.`
     );
   });
 
-  // ── Middleware: wajib terhubung untuk semua command selain /start ────────────
+  // ── Middleware: wajib terhubung menggunakan Telegram User ID (message.from.id) ──
   bot.use(async (ctx, next) => {
     if (!ctx.chat) return next();
 
-    // Lewati /start
     const msgText = ctx.message?.text ?? '';
     if (msgText.startsWith('/start')) return next();
 
-    const link = await getLinkByChatId(String(ctx.chat.id));
+    const telegramUserId = String(ctx.from?.id ?? ctx.chat.id);
+    const link = await getLinkByTelegramId(telegramUserId);
+
     if (!link) {
-      const msgText = ctx.message?.text ?? '';
-      if (msgText.startsWith('/start')) return next();
       if (ctx.message || ctx.callbackQuery) {
         await ctx.reply(
-          '🔗 Akun belum terhubung\\.\n\nBuka web SakuKOEH → Pengaturan → Hubungkan Telegram\\.',
-          { parse_mode: 'MarkdownV2' }
+          '🔗 Akun Telegram kamu belum terhubung ke sakuKOEH.\n\nSilakan login ke web sakuKOEH → Pengaturan → Hubungkan Telegram untuk menghubungkan akun kamu.'
         );
       }
       return;
     }
 
-    ctx.uid = String(link['uid']);
+    ctx.uid = link.uid;
     return next();
   });
 
@@ -215,6 +283,18 @@ function registerHandlers(bot: Bot<BotContext>) {
       const profile = await getBotUserProfile(uid);
       const category = profile?.active_category ?? 'pelajar';
       const wallets = await getBotWallets(uid, category);
+
+      if (wallets.length === 0) {
+        const txs = await getRecentTransactions(uid, category, 200);
+        const totalIn = txs.filter((t) => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+        const totalOut = txs.filter((t) => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+        const net = totalIn - totalOut;
+        await ctx.reply(
+          `${modeLabel(category)}\n\n💰 Saldo tercatat dari transaksi: ${formatNominalPlain(net)}\n📥 Total Masuk: ${formatNominalPlain(totalIn)}\n📤 Total Keluar: ${formatNominalPlain(totalOut)}`
+        );
+        return;
+      }
+
       await ctx.reply(`${modeLabel(category)}\n\n${formatSaldo(wallets)}`, {
         parse_mode: 'MarkdownV2',
       });
@@ -377,7 +457,7 @@ function registerHandlers(bot: Bot<BotContext>) {
       const uid = ctx.uid!;
       const category = ctx.match[1] as AppCategory;
       const { getAdminDb } = await import('@/lib/firebase/admin');
-      await getAdminDb().collection('users').doc(uid).update({ active_category: category });
+      await getAdminDb().collection('users').doc(uid).set({ active_category: category }, { merge: true });
       await ctx.answerCallbackQuery({ text: `✅ Mode diubah ke ${modeLabel(category)}` });
       await ctx.editMessageText(
         `✅ Mode aktif: *${escMd(modeLabel(category))}*`,
@@ -389,37 +469,15 @@ function registerHandlers(bot: Bot<BotContext>) {
   // ── /catat ───────────────────────────────────────────────────────────────────
   bot.command('catat', async (ctx) => {
     const text = ctx.match?.trim();
+    const senderId = String(ctx.from?.id ?? ctx.chat.id);
     if (text) {
       await processCatatText(ctx, text);
     } else {
-      await setSession(String(ctx.chat.id), 'awaiting_transaction');
+      await setSession(senderId, 'awaiting_transaction');
       await ctx.reply(
-        '💬 Ketik nominal dan keterangan\\.\n\nContoh: `makan siang 25rb` atau `\\+gaji 5jt`',
-        { parse_mode: 'MarkdownV2' }
+        '💬 Ketik transaksi yang ingin dicatat.\n\nContoh: "Pengeluaran makan 20k" atau "Pemasukan freelance 500000"'
       );
     }
-  });
-
-  // ── Callback konfirmasi / batal transaksi ─────────────────────────────────────
-  bot.callbackQuery(/^tx_confirm:(.+)$/, async (ctx) => {
-    try {
-      const uid = ctx.uid!;
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const txData = JSON.parse(decodeURIComponent(ctx.match[1])) as any;
-      await addBotTransaction(uid, txData);
-      await clearSession(String(ctx.chat!.id));
-      await ctx.answerCallbackQuery({ text: '✅ Tersimpan!' });
-      await ctx.editMessageText(
-        `✅ *Transaksi dicatat\\!*\n\n${txData.type === 'income' ? '📥' : '📤'} ${escMd(txData.note)} — *${escMd(fmt(txData.amount))}*`,
-        { parse_mode: 'MarkdownV2' }
-      );
-    } catch (e) { await ctx.answerCallbackQuery({ text: errMsg(e) }); }
-  });
-
-  bot.callbackQuery('tx_cancel', async (ctx) => {
-    await clearSession(String(ctx.chat!.id));
-    await ctx.answerCallbackQuery({ text: 'Dibatalkan' });
-    await ctx.editMessageText('↩️ Transaksi dibatalkan.');
   });
 
   // ── /bantuan ─────────────────────────────────────────────────────────────────
@@ -433,7 +491,7 @@ function registerHandlers(bot: Bot<BotContext>) {
       '/riwayat — 10 transaksi terakhir',
       '',
       '*Laporan*',
-      '/saldo — saldo semua dompet',
+      '/saldo — saldo saat ini',
       '/hariini — rekap hari ini',
       '/minggu — rekap minggu ini',
       '/bulan — rekap bulan ini',
@@ -444,34 +502,104 @@ function registerHandlers(bot: Bot<BotContext>) {
       '/spp — reminder SPP anak \\(mode Keluarga\\)',
       '/bantuan — tampilkan pesan ini',
       '',
-      '*Input cepat:*',
-      '`makan 25rb` → catat pengeluaran',
-      '`\\+gaji 5jt` → catat pemasukan',
-      '`\\-parkir 5000` → catat pengeluaran',
+      '*Input cepat bahasa sehari\\-hari:*',
+      '`Pengeluaran makan 20k`',
+      '`Beli bensin 30 ribu`',
+      '`Pemasukan freelance 500000`',
+      '`Dapat uang dari orang tua 1 juta`',
     ].join('\n');
     await ctx.reply(help, { parse_mode: 'MarkdownV2' });
   });
 
-  // ── Teks bebas (input natural) ────────────────────────────────────────────────
+  // ── Teks bebas & lanjutan klarifikasi multi-turn ─────────────────────────────
   bot.on('message:text', async (ctx) => {
     const text = ctx.message.text.trim();
     if (text.startsWith('/')) return;
 
-    const chatId = String(ctx.chat.id);
-    const session = await getSession(chatId);
-    if (session?.step === 'awaiting_transaction') {
-      await clearSession(chatId);
+    const uid = ctx.uid!;
+    const senderId = String(ctx.from?.id ?? ctx.chat.id);
+    const session = await getSession(senderId);
+
+    if (session) {
+      const profile = await getBotUserProfile(uid);
+      const activeMode: AppCategory = (session.data['activeMode'] as AppCategory) ?? profile?.active_category ?? 'pelajar';
+
+      if (session.step === 'clarify_amount') {
+        const amt = parseAmount(text);
+        if (amt && amt > 0) {
+          const type = (session.data['type'] as 'income' | 'expense') ?? 'expense';
+          const description = String(session.data['description'] ?? 'Transaksi');
+          const transactionDate = String(session.data['transactionDate'] ?? todayStr());
+          const cat = classifyTransactionCategory(type, description, activeMode);
+          await clearSession(senderId);
+          await saveAndConfirmTransaction(ctx, uid, {
+            type,
+            amount: amt,
+            description,
+            categoryId: cat.id,
+            categoryLabel: cat.label,
+            transactionDate,
+          });
+          return;
+        }
+      }
+
+      if (session.step === 'clarify_description') {
+        const cleanDesc = text.replace(/[.!?,;:]+$/, '').trim();
+        const amount = Number(session.data['amount'] ?? 0);
+        const transactionDate = String(session.data['transactionDate'] ?? todayStr());
+        // Cek apakah balasan juga sekaligus mengandung jenis transaksi
+        const nested = parseTelegramTransaction(`${cleanDesc} ${amount}`, activeMode);
+        if (nested.status === 'ok') {
+          await clearSession(senderId);
+          await saveAndConfirmTransaction(ctx, uid, nested);
+          return;
+        }
+        const inferredType = (session.data['type'] as 'income' | 'expense' | undefined);
+        if (inferredType && cleanDesc && amount > 0) {
+          const cat = classifyTransactionCategory(inferredType, cleanDesc, activeMode);
+          await clearSession(senderId);
+          await saveAndConfirmTransaction(ctx, uid, {
+            type: inferredType,
+            amount,
+            description: cleanDesc.charAt(0).toUpperCase() + cleanDesc.slice(1),
+            categoryId: cat.id,
+            categoryLabel: cat.label,
+            transactionDate,
+          });
+          return;
+        }
+      }
+
+      if (session.step === 'clarify_type') {
+        const lower = text.toLowerCase();
+        const resolvedType =
+          /\b(masuk|pemasukan|income)\b/.test(lower) ? 'income'
+            : /\b(keluar|pengeluaran|expense|beli|bayar)\b/.test(lower) ? 'expense'
+              : null;
+        if (resolvedType) {
+          const amount = Number(session.data['amount'] ?? 0);
+          const description = String(session.data['description'] ?? 'Transaksi');
+          const transactionDate = String(session.data['transactionDate'] ?? todayStr());
+          const cat = classifyTransactionCategory(resolvedType, description, activeMode);
+          await clearSession(senderId);
+          await saveAndConfirmTransaction(ctx, uid, {
+            type: resolvedType,
+            amount,
+            description,
+            categoryId: cat.id,
+            categoryLabel: cat.label,
+            transactionDate,
+          });
+          return;
+        }
+      }
+
+      if (session.step === 'awaiting_transaction') {
+        await clearSession(senderId);
+      }
     }
 
-    const parsed = parseNaturalTransaction(text);
-    if (parsed) {
-      await processCatatText(ctx, text);
-      return;
-    }
-
-    await ctx.reply(
-      '💡 Tidak mengerti\\. Ketik /bantuan untuk daftar perintah\\.',
-      { parse_mode: 'MarkdownV2' }
-    );
+    await processCatatText(ctx, text);
   });
 }

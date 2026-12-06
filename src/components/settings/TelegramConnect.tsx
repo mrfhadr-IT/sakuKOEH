@@ -6,9 +6,21 @@ import { MessageCircle, Link2, Link2Off, Loader2, CheckCircle2, Copy, ExternalLi
 
 interface LinkStatus {
   linked: boolean;
+  telegramUserId: string | null;
   telegramUsername: string | null;
   telegramFirstName: string | null;
-  linkedAt: { _seconds: number } | null;
+  linkedAt: string | null;
+}
+
+function formatConnectedDate(iso: string | null): string | null {
+  if (!iso) return null;
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'long',
+    timeStyle: 'short',
+    timeZone: 'Asia/Jakarta',
+  }).format(d);
 }
 
 export default function TelegramConnect() {
@@ -23,7 +35,13 @@ export default function TelegramConnect() {
   const fetchStatus = useCallback(async () => {
     if (authLoading) return;
     if (!user) {
-      setStatus({ linked: false, telegramUsername: null, telegramFirstName: null, linkedAt: null });
+      setStatus({
+        linked: false,
+        telegramUserId: null,
+        telegramUsername: null,
+        telegramFirstName: null,
+        linkedAt: null,
+      });
       setLoading(false);
       return;
     }
@@ -38,11 +56,24 @@ export default function TelegramConnect() {
       try {
         data = (await res.json()) as LinkStatus;
       } catch {
-        data = { linked: false, telegramUsername: null, telegramFirstName: null, linkedAt: null };
+        data = {
+          linked: false,
+          telegramUserId: null,
+          telegramUsername: null,
+          telegramFirstName: null,
+          linkedAt: null,
+        };
       }
       setStatus(data);
+      if (data.linked) setDeepLink(null);
     } catch {
-      setStatus({ linked: false, telegramUsername: null, telegramFirstName: null, linkedAt: null });
+      setStatus({
+        linked: false,
+        telegramUserId: null,
+        telegramUsername: null,
+        telegramFirstName: null,
+        linkedAt: null,
+      });
     } finally {
       setLoading(false);
     }
@@ -51,6 +82,27 @@ export default function TelegramConnect() {
   useEffect(() => {
     fetchStatus();
   }, [fetchStatus]);
+
+  // Auto-cek status setiap 4 detik saat kode deep link sedang terbuka dan belum terhubung
+  useEffect(() => {
+    if (!deepLink || status?.linked || !user) return;
+    const timer = setInterval(async () => {
+      try {
+        const token = await user.getIdToken();
+        const res = await fetch('/api/telegram/generate-link', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const data = (await res.json()) as LinkStatus;
+        if (data.linked) {
+          setStatus(data);
+          setDeepLink(null);
+        }
+      } catch {
+        // abaikan error polling sesaat
+      }
+    }, 4000);
+    return () => clearInterval(timer);
+  }, [deepLink, status?.linked, user]);
 
   const handleGenerate = async () => {
     setGenerating(true);
@@ -100,7 +152,13 @@ export default function TelegramConnect() {
         const data = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(data.error ?? 'Gagal memutuskan koneksi');
       }
-      setStatus((s) => (s ? { ...s, linked: false, telegramUsername: null, telegramFirstName: null } : s));
+      setStatus({
+        linked: false,
+        telegramUserId: null,
+        telegramUsername: null,
+        telegramFirstName: null,
+        linkedAt: null,
+      });
       setDeepLink(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal memutuskan koneksi');
@@ -114,17 +172,23 @@ export default function TelegramConnect() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  const connectedDateStr = formatConnectedDate(status?.linkedAt ?? null);
+
   return (
     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
       {/* Header */}
       <div className="flex items-center justify-between">
         <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
           <MessageCircle className="w-4 h-4 text-blue-500" />
-          Hubungkan Telegram
+          Integrasi Telegram
         </h2>
-        {status?.linked && (
+        {status?.linked ? (
           <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 flex items-center gap-1">
             <CheckCircle2 className="w-3 h-3" /> Terhubung
+          </span>
+        ) : (
+          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-600 border border-gray-200">
+            Belum Terhubung
           </span>
         )}
       </div>
@@ -141,13 +205,19 @@ export default function TelegramConnect() {
       ) : status?.linked ? (
         /* Status: sudah terhubung */
         <div className="space-y-3">
-          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-800">
-            <p className="font-semibold">✅ Akun terhubung</p>
+          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 text-xs text-blue-800 space-y-1">
+            <p className="font-semibold">✅ Akun Telegram Terhubung</p>
             {status.telegramUsername && (
-              <p className="mt-0.5">Username: @{status.telegramUsername}</p>
+              <p>Username: @{status.telegramUsername}</p>
             )}
             {status.telegramFirstName && (
               <p>Nama: {status.telegramFirstName}</p>
+            )}
+            {status.telegramUserId && (
+              <p>Telegram User ID: <code className="bg-white/70 px-1.5 py-0.5 rounded">{status.telegramUserId}</code></p>
+            )}
+            {connectedDateStr && (
+              <p>Tanggal Koneksi: {connectedDateStr} WIB</p>
             )}
           </div>
           <div className="flex gap-2">
@@ -164,7 +234,7 @@ export default function TelegramConnect() {
               onClick={handleUnlink}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold rounded-xl border border-red-200"
             >
-              <Link2Off className="w-3.5 h-3.5" /> Putuskan
+              <Link2Off className="w-3.5 h-3.5" /> Putuskan Koneksi
             </button>
           </div>
         </div>
@@ -179,13 +249,13 @@ export default function TelegramConnect() {
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50"
             >
               {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}
-              Generate Kode Linking
+              Hubungkan Telegram
             </button>
           ) : (
             <div className="space-y-3">
               <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
                 <p className="text-xs font-semibold text-blue-800">
-                  🔗 Kode berlaku 10 menit. Klik link atau salin dan kirim ke bot.
+                  🔗 Kode berlaku 10 menit. Klik tombol di bawah lalu tekan Start di Telegram.
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="flex-1 text-[11px] text-blue-700 bg-white px-2 py-1.5 rounded-lg border border-blue-200 truncate">
@@ -195,6 +265,7 @@ export default function TelegramConnect() {
                     type="button"
                     onClick={handleCopy}
                     className="p-1.5 text-blue-600 hover:text-blue-800"
+                    title="Salin link"
                   >
                     <Copy className="w-4 h-4" />
                   </button>

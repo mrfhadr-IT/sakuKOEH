@@ -2,14 +2,19 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useDompetku } from '@/hooks/useDompetku';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import TelegramConnect from '@/components/settings/TelegramConnect';
 import { formatRupiah } from '@/lib/finance/format';
-import { Settings as SettingsIcon, User, Bell, Download, Trash2, CheckCircle2, Layers, RotateCcw } from 'lucide-react';
+import { Settings as SettingsIcon, User, Bell, Download, Trash2, CheckCircle2, Layers, RotateCcw, LogOut, UserCheck, ArrowLeftRight, Loader2, LogIn } from 'lucide-react';
 import { clearAllLocalData } from '@/lib/firebase/resetUserData';
+import { useAuth } from '@/lib/firebase/AuthContext';
+import { signOut } from '@/lib/firebase/auth';
 
 export default function Settings() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
   const { category, S, setS, setTx, setTargets } = useDompetku();
   const catConfig = getCategoryConfig(category);
 
@@ -19,6 +24,36 @@ export default function Settings() {
   const [savedMsg, setSavedMsg] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [authActionLoading, setAuthActionLoading] = useState<'logout' | 'switch' | null>(null);
+  const [authActionError, setAuthActionError] = useState<string | null>(null);
+
+  const handleLogout = async () => {
+    setAuthActionLoading('logout');
+    setAuthActionError(null);
+    try {
+      await signOut();
+      clearAllLocalData();
+      router.replace('/');
+      router.refresh();
+    } catch {
+      setAuthActionError('Gagal keluar dari akun. Coba lagi.');
+      setAuthActionLoading(null);
+    }
+  };
+
+  const handleSwitchAccount = async () => {
+    setAuthActionLoading('switch');
+    setAuthActionError(null);
+    try {
+      await signOut();
+      clearAllLocalData();
+      router.replace('/masuk');
+      router.refresh();
+    } catch {
+      setAuthActionError('Gagal mengganti akun. Coba lagi.');
+      setAuthActionLoading(null);
+    }
+  };
 
   useEffect(() => {
     setName(S.name);
@@ -223,6 +258,81 @@ export default function Settings() {
 
       {/* Hubungkan Telegram */}
       <TelegramConnect />
+
+      {/* Akun SakuKOEH — Logout & Ganti Akun */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-gray-900 flex items-center gap-2">
+            <UserCheck className="w-4 h-4 text-emerald-600" />
+            Akun sakuKOEH
+          </h2>
+          {!authLoading && user && (
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+              Sedang Masuk
+            </span>
+          )}
+        </div>
+
+        {authLoading ? (
+          <div className="flex items-center gap-2 text-xs text-gray-400">
+            <Loader2 className="w-4 h-4 animate-spin" /> Memeriksa sesi akun...
+          </div>
+        ) : user ? (
+          <>
+            <div className="bg-gray-50 border border-gray-200 rounded-xl p-3.5 text-xs space-y-1">
+              <p className="font-semibold text-gray-900">{user.displayName || S.name || 'Pengguna sakuKOEH'}</p>
+              {user.email && <p className="text-gray-600">{user.email}</p>}
+            </div>
+
+            {authActionError && (
+              <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2">{authActionError}</p>
+            )}
+
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={handleSwitchAccount}
+                disabled={authActionLoading !== null}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-gray-900 hover:bg-gray-800 text-white rounded-xl transition-colors disabled:opacity-50"
+              >
+                {authActionLoading === 'switch' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <ArrowLeftRight className="w-4 h-4" />
+                )}
+                Ganti Akun
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={authActionLoading !== null}
+                className="inline-flex items-center gap-2 px-4 py-2.5 text-xs font-semibold bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 rounded-xl transition-colors disabled:opacity-50"
+              >
+                {authActionLoading === 'logout' ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <LogOut className="w-4 h-4" />
+                )}
+                Keluar (Logout)
+              </button>
+            </div>
+          </>
+        ) : (
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <p className="text-xs text-gray-500">
+              Anda belum masuk ke akun sakuKOEH. Masuk untuk menyinkronkan data ke cloud &amp; Telegram.
+            </p>
+            <Link
+              href="/masuk"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl transition-colors flex-shrink-0"
+            >
+              <LogIn className="w-4 h-4" />
+              Masuk / Daftar
+            </Link>
+          </div>
+        )}
+      </div>
 
     </div>
   );

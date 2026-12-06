@@ -54,7 +54,6 @@ export interface BotTransaction {
 }
 
 export async function addBotTransaction(uid: string, tx: Omit<BotTransaction, 'id'>): Promise<string> {
-  const db = getAdminDb();
   const col = userCol(uid, 'transactions');
   const ref = await col.add({ ...tx, source: 'telegram', created_at: new Date() });
 
@@ -79,24 +78,37 @@ export async function addBotTransaction(uid: string, tx: Omit<BotTransaction, 'i
 }
 
 export async function getRecentTransactions(uid: string, category: AppCategory, limitCount = 10): Promise<BotTransaction[]> {
+  // Pakai single-field filter (app_category) lalu urutkan di memori agar tidak butuh composite index Firestore
   const snap = await userCol(uid, 'transactions')
     .where('app_category', '==', category)
-    .orderBy('created_at', 'desc')
-    .limit(limitCount)
     .get();
-  return snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...(d.data() as Omit<BotTransaction, 'id'>) }));
+  const rows = snap.docs.map((d: QueryDocumentSnapshot) => {
+    const data = d.data() as Omit<BotTransaction, 'id'> & { created_at?: { toMillis?: () => number } | Date };
+    return {
+      id: d.id,
+      ...data,
+      _sortTs:
+        data.created_at instanceof Date
+          ? data.created_at.getTime()
+          : data.created_at?.toMillis?.() ?? Date.parse(data.transaction_date || '1970-01-01'),
+    };
+  });
+  rows.sort((a, b) => b._sortTs - a._sortTs);
+  return rows.slice(0, limitCount).map(({ _sortTs: _, ...tx }) => tx);
 }
 
 export async function getTransactionsByDateRange(
   uid: string, category: AppCategory, fromDate: string, toDate: string
 ): Promise<BotTransaction[]> {
+  // Single-field range query pada transaction_date lalu filter app_category di memori (tanpa composite index)
   const snap = await userCol(uid, 'transactions')
-    .where('app_category', '==', category)
     .where('transaction_date', '>=', fromDate)
     .where('transaction_date', '<=', toDate)
     .orderBy('transaction_date', 'desc')
     .get();
-  return snap.docs.map((d: QueryDocumentSnapshot) => ({ id: d.id, ...(d.data() as Omit<BotTransaction, 'id'>) }));
+  return snap.docs
+    .map((d: QueryDocumentSnapshot) => ({ id: d.id, ...(d.data() as Omit<BotTransaction, 'id'>) }))
+    .filter((tx) => tx.app_category === category);
 }
 
 export async function deleteBotTransaction(uid: string, txId: string): Promise<BotTransaction | null> {

@@ -1,11 +1,11 @@
 /**
  * GET /api/telegram/status
- * Cek apakah Firebase Admin & env vars Telegram sudah terkonfigurasi dengan benar.
- * Gunakan ini untuk debugging — hapus setelah setup selesai.
+ * Cek apakah Firebase Admin & env vars Telegram sudah terkonfigurasi dan bisa akses Firestore/Auth.
  */
 export const runtime = 'nodejs';
 
 import { NextResponse } from 'next/server';
+import { formatAdminError } from '@/lib/firebase/admin';
 
 export async function GET(): Promise<NextResponse> {
   const checks = {
@@ -18,22 +18,45 @@ export async function GET(): Promise<NextResponse> {
     CRON_SECRET: !!process.env.CRON_SECRET,
   };
 
-  // Coba inisialisasi Firebase Admin
-  let adminOk = false;
+  let adminInitOk = false;
+  let firestoreOk = false;
+  let authOk = false;
   let adminError = '';
+
   try {
-    const { getAdminDb } = await import('@/lib/firebase/admin');
-    getAdminDb();
-    adminOk = true;
+    const { getAdminDb, getAdminAuth } = await import('@/lib/firebase/admin');
+    const db = getAdminDb();
+    const auth = getAdminAuth();
+    adminInitOk = true;
+
+    try {
+      await auth.listUsers(1);
+      authOk = true;
+    } catch (e) {
+      adminError = formatAdminError(e);
+    }
+
+    try {
+      await db.collection('telegram_links').limit(1).get();
+      firestoreOk = true;
+    } catch (e) {
+      adminError = adminError ? `${adminError} | ${formatAdminError(e)}` : formatAdminError(e);
+    }
   } catch (e) {
-    adminError = e instanceof Error ? e.message : String(e);
+    adminError = formatAdminError(e);
   }
 
   const allEnvOk = Object.values(checks).every(Boolean);
 
   return NextResponse.json({
-    ok: allEnvOk && adminOk,
+    ok: allEnvOk && adminInitOk && firestoreOk && authOk,
     envChecks: checks,
-    firebaseAdmin: { ok: adminOk, error: adminError || null },
+    firebaseAdmin: {
+      ok: adminInitOk && firestoreOk && authOk,
+      initialized: adminInitOk,
+      firestoreOk,
+      authOk,
+      error: adminError || null,
+    },
   });
 }

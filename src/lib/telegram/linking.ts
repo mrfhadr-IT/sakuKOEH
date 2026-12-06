@@ -96,16 +96,15 @@ export async function getLinkByChatId(chatId: string): Promise<Record<string, un
 
 export async function getLinkByUid(uid: string): Promise<(Record<string, unknown> & { chatId: string }) | null> {
   const db = getAdminDb();
+  // Query single-field (uid) lalu filter isActive di memori agar tidak butuh composite index Firestore
   const snap = await db
     .collection('telegram_links')
     .where('uid', '==', uid)
-    .where('isActive', '==', true)
-    .limit(1)
     .get();
 
-  if (snap.empty) return null;
-  const docSnap = snap.docs[0];
-  return { ...docSnap.data(), chatId: docSnap.id };
+  const activeDoc = snap.docs.find((d) => d.data()['isActive'] === true);
+  if (!activeDoc) return null;
+  return { ...activeDoc.data(), chatId: activeDoc.id };
 }
 
 export async function unlinkAccount(uid: string): Promise<void> {

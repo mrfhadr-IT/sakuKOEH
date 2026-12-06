@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@/lib/firebase/AuthContext';
 import { MessageCircle, Link2, Link2Off, Loader2, CheckCircle2, Copy, ExternalLink } from 'lucide-react';
 
@@ -12,7 +12,7 @@ interface LinkStatus {
 }
 
 export default function TelegramConnect() {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [status, setStatus] = useState<LinkStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
@@ -20,23 +20,23 @@ export default function TelegramConnect() {
   const [copied, setCopied] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const getIdToken = async () => {
-    if (!user) throw new Error('Belum login');
-    return user.getIdToken();
-  };
+  const fetchStatus = useCallback(async () => {
+    if (authLoading) return;
+    if (!user) {
+      setStatus({ linked: false, telegramUsername: null, telegramFirstName: null, linkedAt: null });
+      setLoading(false);
+      return;
+    }
 
-  const fetchStatus = async () => {
-    if (!user) return;
     setLoading(true);
     try {
-      const token = await getIdToken();
+      const token = await user.getIdToken();
       const res = await fetch('/api/telegram/generate-link', {
         headers: { Authorization: `Bearer ${token}` },
       });
-      // Selalu coba parse JSON — tangkap error parsing secara eksplisit
       let data: LinkStatus;
       try {
-        data = await res.json() as LinkStatus;
+        data = (await res.json()) as LinkStatus;
       } catch {
         data = { linked: false, telegramUsername: null, telegramFirstName: null, linkedAt: null };
       }
@@ -46,29 +46,31 @@ export default function TelegramConnect() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, authLoading]);
 
   useEffect(() => {
     fetchStatus();
-  }, [user]);
+  }, [fetchStatus]);
 
   const handleGenerate = async () => {
     setGenerating(true);
     setError(null);
     setDeepLink(null);
     try {
-      const token = await getIdToken();
+      if (!user) throw new Error('Silakan login terlebih dahulu.');
+      const token = await user.getIdToken();
       const res = await fetch('/api/telegram/generate-link', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       let data: { deepLink?: string; error?: string };
       try {
         data = await res.json();
       } catch {
-        // Server crash tanpa JSON response
-        throw new Error(`Server error (${res.status}). Pastikan env vars Firebase Admin sudah diset di Vercel.`);
+        throw new Error(`Server error (${res.status}). Gagal membaca respons dari server.`);
       }
 
       if (!res.ok || data.error) {
@@ -84,16 +86,24 @@ export default function TelegramConnect() {
 
   const handleUnlink = async () => {
     if (!confirm('Putuskan koneksi Telegram?')) return;
+    if (!user) return;
+    setError(null);
     try {
-      const token = await getIdToken();
-      await fetch('/api/telegram/unlink', {
+      const token = await user.getIdToken();
+      const res = await fetch('/api/telegram/unlink', {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
-      setStatus((s) => s ? { ...s, linked: false, telegramUsername: null } : s);
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error ?? 'Gagal memutuskan koneksi');
+      }
+      setStatus((s) => (s ? { ...s, linked: false, telegramUsername: null, telegramFirstName: null } : s));
       setDeepLink(null);
-    } catch {
-      setError('Gagal memutuskan koneksi');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Gagal memutuskan koneksi');
     }
   };
 
@@ -165,7 +175,7 @@ export default function TelegramConnect() {
             <button
               type="button"
               onClick={handleGenerate}
-              disabled={generating}
+              disabled={generating || !user}
               className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl disabled:opacity-50"
             >
               {generating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Link2 className="w-4 h-4" />}

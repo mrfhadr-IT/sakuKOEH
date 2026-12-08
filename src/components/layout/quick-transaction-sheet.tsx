@@ -71,11 +71,13 @@ export default function QuickTransactionSheet({ userId, activeCategory, wallets,
       // Upload foto struk ke Firebase Storage jika ada
       let receiptUrl: string | null = null;
       if (receiptFile) {
-        const { getStorage, ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
-        const storage = getStorage();
-        const fileRef = ref(storage, `receipts/${userId}/${crypto.randomUUID()}.${receiptFile.name.split('.').pop()}`);
-        await uploadBytes(fileRef, receiptFile);
-        receiptUrl = await getDownloadURL(fileRef);
+        const { storage } = await import('@/lib/firebase/config');
+        if (storage) {
+          const { ref, uploadBytes, getDownloadURL } = await import('firebase/storage');
+          const fileRef = ref(storage, `receipts/${userId}/${crypto.randomUUID()}.${receiptFile.name.split('.').pop()}`);
+          await uploadBytes(fileRef, receiptFile);
+          receiptUrl = await getDownloadURL(fileRef);
+        }
       }
 
       await addTransaction(userId, {

@@ -32,7 +32,7 @@ async function redirectAfterLogin(uid: string, router: ReturnType<typeof useRout
 
 export default function MasukPage() {
   const router = useRouter();
-  const { user, loading: authLoading } = useAuth();
+  const { user, loading: authLoading, isConfigured } = useAuth();
 
   // Kalau sudah login, cek kategori lalu redirect
   useEffect(() => {
@@ -55,7 +55,9 @@ export default function MasukPage() {
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code ?? '';
       setAuthError(
-        code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found'
+        code === 'auth/not-configured'
+          ? 'Autentikasi Firebase belum dikonfigurasi. Lengkapi NEXT_PUBLIC_FIREBASE_* di .env.local.'
+          : code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found'
           ? 'Email atau kata sandi salah. Coba lagi.'
           : 'Gagal masuk. Periksa koneksi internet Anda.'
       );
@@ -68,8 +70,13 @@ export default function MasukPage() {
     try {
       const firebaseUser = await signInWithGoogle();
       await redirectAfterLogin(firebaseUser.uid, router);
-    } catch {
-      setAuthError('Gagal masuk dengan Google. Coba lagi.');
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code ?? '';
+      setAuthError(
+        code === 'auth/not-configured'
+          ? 'Autentikasi Firebase belum dikonfigurasi. Lengkapi NEXT_PUBLIC_FIREBASE_* di .env.local.'
+          : 'Gagal masuk dengan Google. Coba lagi.'
+      );
       setIsGoogleLoading(false);
     }
   };
@@ -93,6 +100,12 @@ export default function MasukPage() {
           <p className="text-sm text-gray-500 mt-1">Masuk untuk melanjutkan ke SakuKOEH</p>
         </div>
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+          {!isConfigured && (
+            <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 text-amber-800 rounded-xl px-3 py-2.5 text-xs mb-4" role="alert">
+              <AlertCircle className="w-4 h-4 flex-shrink-0 mt-0.5" />
+              Konfigurasi Firebase belum lengkap di <code>.env.local</code>. Login akun dinonaktifkan sementara.
+            </div>
+          )}
           <button
             type="button" onClick={handleGoogleLogin} disabled={isGoogleLoading || isSubmitting}
             className="w-full flex items-center justify-center gap-3 px-4 py-2.5 border border-gray-200 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed mb-4"

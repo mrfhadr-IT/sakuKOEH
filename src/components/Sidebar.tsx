@@ -3,13 +3,17 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { LogOut } from 'lucide-react';
+import { useAuth } from '@/lib/firebase/AuthContext';
 import type { AppCategory } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
 
 export default function Sidebar({ active }: { active?: string }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { user, logout } = useAuth();
   const [activeCategory, setActiveCategory] = useState<AppCategory>('pelajar');
+  const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
     if (pathname?.includes('/dashboard/umkm')) {
@@ -54,6 +58,20 @@ export default function Sidebar({ active }: { active?: string }) {
       window.dispatchEvent(new Event('umkm-tab-change'));
     } else {
       router.push(targetUrl);
+    }
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await logout();
+      router.replace('/masuk');
+      router.refresh();
+    } catch (err) {
+      console.error('Logout gagal:', err);
+    } finally {
+      setLoggingOut(false);
     }
   };
 
@@ -215,6 +233,29 @@ export default function Sidebar({ active }: { active?: string }) {
           <span>Mode Rumah Tangga</span>
         </Link>
       </nav>
+
+      {/* Akun & Keluar */}
+      <div className="mt-auto pt-5 border-t border-gray-100 space-y-2">
+        {user && (
+          <div className="px-2">
+            <p className="text-xs font-semibold text-gray-800 truncate">
+              {user.displayName || 'Pengguna SakuKOEH'}
+            </p>
+            {user.email && (
+              <p className="text-[11px] text-gray-400 truncate">{user.email}</p>
+            )}
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={loggingOut}
+          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-semibold text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>{loggingOut ? 'Keluar...' : user ? 'Keluar dari Akun' : 'Ke Halaman Masuk'}</span>
+        </button>
+      </div>
     </div>
   );
 }

@@ -32,6 +32,7 @@ import {
   serverTimestamp,
   Timestamp,
   type DocumentData,
+  type Firestore,
   type QueryConstraint,
 } from 'firebase/firestore';
 import { db } from './config';
@@ -39,12 +40,23 @@ import type { AppCategory } from '@/types/database';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
+function requireDb(): Firestore {
+  if (!db) {
+    throw new Error('Firebase Firestore belum dikonfigurasi. Lengkapi NEXT_PUBLIC_FIREBASE_* di .env.local.');
+  }
+  return db;
+}
+
 function userRef(uid: string) {
-  return doc(db, 'users', uid);
+  return doc(requireDb(), 'users', uid);
 }
 
 function subCol(uid: string, colName: string) {
-  return collection(db, 'users', uid, colName);
+  return collection(requireDb(), 'users', uid, colName);
+}
+
+function userSubDoc(uid: string, colName: string, docId: string) {
+  return doc(requireDb(), 'users', uid, colName, docId);
 }
 
 // ── Profil ────────────────────────────────────────────────────────────────────
@@ -120,7 +132,7 @@ export async function addWallet(uid: string, wallet: Omit<Wallet, 'id'>) {
 }
 
 export async function updateWallet(uid: string, walletId: string, data: Partial<Wallet>) {
-  await updateDoc(doc(db, 'users', uid, 'wallets', walletId), data as DocumentData);
+  await updateDoc(userSubDoc(uid, 'wallets', walletId), data as DocumentData);
 }
 
 // ── Transaksi ─────────────────────────────────────────────────────────────────
@@ -156,7 +168,7 @@ export async function addTransaction(uid: string, tx: Omit<Transaction, 'id'>) {
   const txRef = await addDoc(subCol(uid, 'transactions'), { ...tx, created_at: serverTimestamp() });
 
   // Update saldo dompet asal
-  const walletSnap = await getDoc(doc(db, 'users', uid, 'wallets', tx.wallet_id));
+  const walletSnap = await getDoc(userSubDoc(uid, 'wallets', tx.wallet_id));
   if (walletSnap.exists()) {
     const currentBalance = (walletSnap.data() as Wallet).balance;
     const delta = tx.type === 'income' ? tx.amount : -tx.amount;
@@ -165,7 +177,7 @@ export async function addTransaction(uid: string, tx: Omit<Transaction, 'id'>) {
 
   // Update saldo dompet tujuan (transfer)
   if (tx.type === 'transfer' && tx.to_wallet_id) {
-    const toSnap = await getDoc(doc(db, 'users', uid, 'wallets', tx.to_wallet_id));
+    const toSnap = await getDoc(userSubDoc(uid, 'wallets', tx.to_wallet_id));
     if (toSnap.exists()) {
       const toBalance = (toSnap.data() as Wallet).balance;
       await updateDoc(toSnap.ref, { balance: toBalance + tx.amount });
@@ -176,7 +188,7 @@ export async function addTransaction(uid: string, tx: Omit<Transaction, 'id'>) {
 }
 
 export async function deleteTransaction(uid: string, txId: string) {
-  await deleteDoc(doc(db, 'users', uid, 'transactions', txId));
+  await deleteDoc(userSubDoc(uid, 'transactions', txId));
 }
 
 // ── Budget ────────────────────────────────────────────────────────────────────
@@ -200,7 +212,7 @@ export async function addBudget(uid: string, budget: Omit<Budget, 'id'>) {
 }
 
 export async function deleteBudget(uid: string, budgetId: string) {
-  await deleteDoc(doc(db, 'users', uid, 'budgets', budgetId));
+  await deleteDoc(userSubDoc(uid, 'budgets', budgetId));
 }
 
 // ── Tabungan ──────────────────────────────────────────────────────────────────
@@ -226,11 +238,11 @@ export async function addSaving(uid: string, saving: Omit<Saving, 'id'>) {
 }
 
 export async function updateSaving(uid: string, savingId: string, data: Partial<Saving>) {
-  await updateDoc(doc(db, 'users', uid, 'savings', savingId), data as DocumentData);
+  await updateDoc(userSubDoc(uid, 'savings', savingId), data as DocumentData);
 }
 
 export async function deleteSaving(uid: string, savingId: string) {
-  await deleteDoc(doc(db, 'users', uid, 'savings', savingId));
+  await deleteDoc(userSubDoc(uid, 'savings', savingId));
 }
 
 // ── Tagihan (Bills) ───────────────────────────────────────────────────────────
@@ -256,11 +268,11 @@ export async function addBill(uid: string, bill: Omit<Bill, 'id'>) {
 }
 
 export async function updateBill(uid: string, billId: string, data: Partial<Bill>) {
-  await updateDoc(doc(db, 'users', uid, 'bills', billId), data as DocumentData);
+  await updateDoc(userSubDoc(uid, 'bills', billId), data as DocumentData);
 }
 
 export async function deleteBill(uid: string, billId: string) {
-  await deleteDoc(doc(db, 'users', uid, 'bills', billId));
+  await deleteDoc(userSubDoc(uid, 'bills', billId));
 }
 
 // ── Subscriptions ─────────────────────────────────────────────────────────────
@@ -285,7 +297,7 @@ export async function addSubscription(uid: string, sub: Omit<Subscription, 'id'>
 }
 
 export async function deleteSubscription(uid: string, subId: string) {
-  await deleteDoc(doc(db, 'users', uid, 'subscriptions', subId));
+  await deleteDoc(userSubDoc(uid, 'subscriptions', subId));
 }
 
 // ── Anak (Children) ───────────────────────────────────────────────────────────
@@ -310,7 +322,7 @@ export async function addChild(uid: string, child: Omit<Child, 'id'>) {
 }
 
 export async function deleteChild(uid: string, childId: string) {
-  await deleteDoc(doc(db, 'users', uid, 'children', childId));
+  await deleteDoc(userSubDoc(uid, 'children', childId));
 }
 
 // ── UMKM: Bahan Baku (Materials) ─────────────────────────────────────────────
@@ -333,7 +345,7 @@ export async function addMaterial(uid: string, material: Omit<Material, 'id'>) {
 }
 
 export async function updateMaterial(uid: string, materialId: string, data: Partial<Material>) {
-  await updateDoc(doc(db, 'users', uid, 'materials', materialId), data as DocumentData);
+  await updateDoc(userSubDoc(uid, 'materials', materialId), data as DocumentData);
 }
 
 // ── UMKM: Produk (Products) ───────────────────────────────────────────────────
@@ -378,5 +390,5 @@ export async function addReceivablePayable(uid: string, rp: Omit<ReceivablePayab
 }
 
 export async function updateReceivablePayable(uid: string, rpId: string, data: Partial<ReceivablePayable>) {
-  await updateDoc(doc(db, 'users', uid, 'receivables_payables', rpId), data as DocumentData);
+  await updateDoc(userSubDoc(uid, 'receivables_payables', rpId), data as DocumentData);
 }

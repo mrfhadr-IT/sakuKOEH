@@ -209,7 +209,7 @@ export function useDompetku(category?: AppCategory) {
       setTx((prev) => [...prev, newTx]);
 
       // Sync ke Firestore jika user sudah login
-      const user = auth.currentUser;
+      const user = auth?.currentUser;
       if (user) {
         fbAddTransaction(user.uid, {
           type: type === 'in' ? 'income' : 'expense',
@@ -229,7 +229,7 @@ export function useDompetku(category?: AppCategory) {
     setTx((prev) => prev.filter((t) => t.id !== id));
 
     // Sync hapus ke Firestore jika user login
-    const user = auth.currentUser;
+    const user = auth?.currentUser;
     if (user) {
       fbDeleteTransaction(user.uid, id).catch((e) =>
         console.warn('[Firestore] deleteTransaction gagal:', e)

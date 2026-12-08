@@ -2,14 +2,18 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useDompetku } from '@/hooks/useDompetku';
+import { useAuth } from '@/lib/firebase/AuthContext';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import TelegramConnect from '@/components/settings/TelegramConnect';
 import { formatRupiah } from '@/lib/finance/format';
-import { Settings as SettingsIcon, User, Bell, Download, Trash2, CheckCircle2, Layers, RotateCcw } from 'lucide-react';
+import { Settings as SettingsIcon, User, Bell, Download, Trash2, CheckCircle2, Layers, RotateCcw, LogOut, Loader2 } from 'lucide-react';
 import { clearAllLocalData } from '@/lib/firebase/resetUserData';
 
 export default function Settings() {
+  const router = useRouter();
+  const { user, isConfigured, logout } = useAuth();
   const { category, S, setS, setTx, setTargets } = useDompetku();
   const catConfig = getCategoryConfig(category);
 
@@ -19,6 +23,8 @@ export default function Settings() {
   const [savedMsg, setSavedMsg] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
     setName(S.name);
@@ -65,6 +71,20 @@ export default function Settings() {
     setConfirmReset(false);
     setSavedMsg(true);
     setTimeout(() => setSavedMsg(false), 3000);
+  };
+
+  const handleLogout = async () => {
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setLogoutError(null);
+    try {
+      await logout();
+      router.replace('/masuk');
+      router.refresh();
+    } catch {
+      setLogoutError('Gagal keluar dari akun. Coba lagi.');
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -223,6 +243,40 @@ export default function Settings() {
 
       {/* Hubungkan Telegram */}
       <TelegramConnect />
+
+      {/* Akun & Sesi */}
+      <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-gray-900">Akun &amp; Sesi</h2>
+            {user ? (
+              <p className="text-xs text-gray-500 mt-0.5">
+                Masuk sebagai <strong className="text-gray-800">{user.email ?? user.displayName ?? user.uid}</strong>
+              </p>
+            ) : (
+              <p className="text-xs text-gray-500 mt-0.5">
+                {isConfigured
+                  ? 'Anda belum masuk ke akun Firebase.'
+                  : 'Mode lokal aktif (konfigurasi Firebase belum diisi di .env.local).'}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            disabled={loggingOut}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-semibold rounded-xl transition-colors disabled:opacity-50"
+          >
+            {loggingOut ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+            {loggingOut ? 'Sedang keluar...' : user ? 'Keluar dari Akun' : 'Ke Halaman Masuk'}
+          </button>
+        </div>
+        {logoutError && (
+          <p className="text-xs text-red-600 bg-red-50 rounded-lg px-3 py-2" role="alert">
+            {logoutError}
+          </p>
+        )}
+      </div>
 
     </div>
   );

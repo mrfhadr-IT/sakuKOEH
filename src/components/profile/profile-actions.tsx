@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { LogOut, Loader2, Check } from 'lucide-react';
 import { updateUserProfile } from '@/lib/firebase/db';
-import { signOut } from '@/lib/firebase/auth';
+import { useAuth } from '@/lib/firebase/AuthContext';
 
 interface Props {
   userId: string;
@@ -13,25 +13,42 @@ interface Props {
 
 export default function ProfileActions({ userId, initialName }: Props) {
   const router = useRouter();
+  const { logout } = useAuth();
   const [name, setName] = useState(initialName);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const handleSaveName = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     setSaving(true);
     setSaved(false);
-    await updateUserProfile(userId, { full_name: name.trim() });
-    setSaving(false);
-    setSaved(true);
-    router.refresh();
+    setActionError(null);
+    try {
+      await updateUserProfile(userId, { full_name: name.trim() });
+      setSaved(true);
+      router.refresh();
+    } catch {
+      setActionError('Gagal memperbarui nama tampilan.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleLogout = async () => {
-    await signOut();
-    router.push('/');
-    router.refresh();
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setActionError(null);
+    try {
+      await logout();
+      router.replace('/');
+      router.refresh();
+    } catch {
+      setActionError('Gagal keluar dari akun. Coba lagi.');
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -58,12 +75,20 @@ export default function ProfileActions({ userId, initialName }: Props) {
         </div>
       </form>
 
+      {actionError && (
+        <p className="text-xs text-red-600 bg-red-50 border border-red-200 rounded-xl px-3 py-2" role="alert">
+          {actionError}
+        </p>
+      )}
+
       <button
         type="button"
         onClick={handleLogout}
-        className="w-full flex items-center justify-center gap-2 py-3 bg-white border border-red-200 text-red-600 font-semibold text-sm rounded-xl hover:bg-red-50 transition-colors"
+        disabled={loggingOut}
+        className="w-full flex items-center justify-center gap-2 py-3 bg-white border border-red-200 text-red-600 font-semibold text-sm rounded-xl hover:bg-red-50 transition-colors disabled:opacity-50"
       >
-        <LogOut className="w-4 h-4" /> Keluar dari Akun
+        {loggingOut ? <Loader2 className="w-4 h-4 animate-spin" /> : <LogOut className="w-4 h-4" />}
+        {loggingOut ? 'Sedang keluar...' : 'Keluar dari Akun'}
       </button>
     </div>
   );

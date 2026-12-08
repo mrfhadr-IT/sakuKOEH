@@ -1,8 +1,9 @@
 'use client';
 
-import { useRef, useState } from 'react';
-import { Camera, ImagePlus, RefreshCw, Sparkles, X, CheckCircle2, AlertCircle } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Camera, ImagePlus, RefreshCw, Sparkles, X, CheckCircle2, AlertCircle, FileImage } from 'lucide-react';
 import type { ParsedReceipt } from '@/app/api/receipt/scan/route';
+import { isSupportedReceiptFile, scanReceiptImage } from '@/lib/finance/scan-receipt-client';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -36,60 +37,6 @@ function formatRp(n: number): string {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
 }
 
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result as string;
-      resolve(result.split(',')[1] ?? '');
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-}
-
-/**
- * Resize gambar ke max 1024px dan compress ke JPEG 0.85
- * agar tidak terlalu besar saat dikirim sebagai base64
- */
-function resizeAndCompressImage(file: File, maxPx = 1024, quality = 0.85): Promise<{ base64: string; mimeType: string }> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = reject;
-    reader.onload = (e) => {
-      const img = new Image();
-      img.onerror = reject;
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let { width, height } = img;
-
-        // Scale down jika lebih besar dari maxPx
-        if (width > maxPx || height > maxPx) {
-          if (width > height) {
-            height = Math.round((height * maxPx) / width);
-            width = maxPx;
-          } else {
-            width = Math.round((width * maxPx) / height);
-            height = maxPx;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) { reject(new Error('Canvas tidak tersedia')); return; }
-        ctx.drawImage(img, 0, 0, width, height);
-
-        const dataUrl = canvas.toDataURL('image/jpeg', quality);
-        const base64 = dataUrl.split(',')[1] ?? '';
-        resolve({ base64, mimeType: 'image/jpeg' });
-      };
-      img.src = e.target?.result as string;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelajar' }: Props) {
@@ -97,6 +44,7 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
 
   const [loadingStep, setLoadingStep] = useState<number>(-1); // -1 = idle
@@ -109,22 +57,38 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
   const [editNote, setEditNote] = useState('');
   const [editDate, setEditDate] = useState('');
 
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
   // ── File selection ──────────────────────────────────────────────────────────
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    // Reset input so the same file can be reselected
+    e.target.value = '';
     if (!file) return;
+
+    if (!isSupportedReceiptFile(file)) {
+      setError('Format file tidak didukung. Pilih foto JPG, PNG, WEBP, atau HEIC/HEIF.');
+      return;
+    }
+
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
+    setPreviewError(false);
     setReceipt(null);
     setError(null);
     setSimulated(false);
-    // Reset input so the same file can be reselected
-    e.target.value = '';
   };
 
   const handleRetake = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
     setPreviewUrl(null);
+    setPreviewError(false);
     setSelectedFile(null);
     setReceipt(null);
     setError(null);
@@ -140,43 +104,14 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
     setReceipt(null);
 
     try {
-      // Step 1 — resize & compress gambar agar tidak terlalu besar
       setLoadingStep(0);
-      let imageBase64: string;
-      let mimeType: string;
-
-      try {
-        const compressed = await resizeAndCompressImage(selectedFile, 1200, 0.85);
-        imageBase64 = compressed.base64;
-        mimeType = compressed.mimeType;
-      } catch {
-        // Fallback: pakai base64 asli jika canvas tidak tersedia
-        imageBase64 = await fileToBase64(selectedFile);
-        mimeType = selectedFile.type || 'image/jpeg';
-      }
-
-      if (!imageBase64) {
-        throw new Error('Gagal membaca file gambar. Coba pilih gambar lain.');
-      }
-
-      // Step 2 — kirim ke Gemini AI
+      // Beri jeda singkat untuk step UI lalu proses gambar + kirim ke API Gemini
       setLoadingStep(1);
-      const res = await fetch('/api/receipt/scan', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageBase64, mimeType }),
-      });
+      const result = await scanReceiptImage(selectedFile);
 
-      // Step 3 — susun data transaksi
       setLoadingStep(2);
-      const json = await res.json();
-
-      if (!res.ok) {
-        throw new Error(json?.error ?? 'Gagal memproses struk.');
-      }
-
-      const parsed: ParsedReceipt = json.receipt;
-      setSimulated(!!json.simulated);
+      const parsed = result.receipt;
+      setSimulated(result.simulated);
       setReceipt(parsed);
 
       // Pre-fill editable fields
@@ -185,7 +120,7 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
       setEditNote(note);
       setEditDate(parsed.date ?? new Date().toISOString().slice(0, 10));
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan tidak diketahui.';
+      const msg = err instanceof Error ? err.message : 'Terjadi kesalahan tidak diketahui saat memproses struk.';
       setError(msg);
     } finally {
       setLoadingStep(-1);
@@ -209,13 +144,12 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
       type: 'out',
     };
 
-    // Simpan foto struk ke Firebase Storage jika ada
+    // Simpan foto struk ke Firebase Storage jika tersedia dan user login
     if (selectedFile && typeof window !== 'undefined') {
-      import('firebase/storage').then(({ getStorage, ref, uploadBytes, getDownloadURL }) => {
-        import('@/lib/firebase/config').then(({ auth }) => {
-          const user = auth.currentUser;
-          if (!user) return;
-          const storage = getStorage();
+      import('firebase/storage').then(({ ref, uploadBytes, getDownloadURL }) => {
+        import('@/lib/firebase/config').then(({ auth, storage }) => {
+          const user = auth?.currentUser;
+          if (!user || !storage) return;
           const fileRef = ref(
             storage,
             `receipts/${user.uid}/${Date.now()}.${selectedFile.name.split('.').pop() ?? 'jpg'}`
@@ -303,8 +237,14 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
                 </button>
               </div>
               <p className="text-[10px] text-gray-400 text-center">
-                Mendukung JPG, PNG, dan WEBP. Pastikan teks struk terbaca jelas.
+                Mendukung JPG, PNG, WEBP, dan HEIC/HEIF. Pastikan teks struk terbaca jelas.
               </p>
+              {error && (
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-red-50 border border-red-200">
+                  <AlertCircle className="w-4 h-4 text-red-500 mt-0.5 flex-shrink-0" />
+                  <p className="text-xs text-red-700">{error}</p>
+                </div>
+              )}
             </div>
           )}
 
@@ -312,12 +252,25 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
           {previewUrl && !receipt && (
             <div className="space-y-3">
               <div className="relative rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={previewUrl}
-                  alt="Preview struk"
-                  className="w-full max-h-56 object-contain"
-                />
+                {previewError ? (
+                  <div className="flex flex-col items-center justify-center gap-1.5 py-8 px-4 text-center text-gray-500">
+                    <FileImage className="w-8 h-8 text-emerald-600" />
+                    <p className="text-xs font-semibold text-gray-700 truncate max-w-full">
+                      {selectedFile?.name ?? 'File gambar dipilih'}
+                    </p>
+                    <p className="text-[11px] text-gray-400">
+                      Pratinjau tidak didukung browser untuk format ini, tetapi gambar tetap bisa diproses AI.
+                    </p>
+                  </div>
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={previewUrl}
+                    alt="Preview struk"
+                    onError={() => setPreviewError(true)}
+                    className="w-full max-h-56 object-contain"
+                  />
+                )}
               </div>
 
               {/* Loading */}
@@ -384,26 +337,40 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
                 <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
                   <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
                   <p className="text-xs text-amber-700">
-                    Mode simulasi — GOOGLE_VISION_API_KEY belum diset. Isi data transaksi secara manual.
+                    Mode simulasi — GEMINI_API_KEY belum diset. Isi data transaksi secara manual.
                   </p>
                 </div>
               )}
 
-              {/* Success indicator */}
-              {!simulated && (
+              {/* Success or partial-read indicator */}
+              {!simulated && !receipt.total && !receipt.merchant && receipt.items.length === 0 && (
+                <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
+                  <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
+                  <p className="text-xs text-amber-700">
+                    Struk tidak terbaca jelas oleh AI. Anda dapat mengisi nominal secara manual atau klik Scan Ulang dengan foto lebih terang.
+                  </p>
+                </div>
+              )}
+
+              {!simulated && (receipt.total || receipt.merchant || receipt.items.length > 0) && (
                 <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 border border-emerald-200">
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
                   <p className="text-xs text-emerald-700 font-semibold">
-                    Struk berhasil dibaca. Periksa & edit data sebelum menyimpan.
+                    Struk berhasil dibaca. Periksa &amp; edit data sebelum menyimpan.
                   </p>
                 </div>
               )}
 
               {/* Thumbnail */}
-              {previewUrl && (
+              {previewUrl && !previewError && (
                 <div className="rounded-xl overflow-hidden border border-gray-200 bg-gray-50">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={previewUrl} alt="Struk" className="w-full max-h-32 object-contain" />
+                  <img
+                    src={previewUrl}
+                    alt="Struk"
+                    onError={() => setPreviewError(true)}
+                    className="w-full max-h-32 object-contain"
+                  />
                 </div>
               )}
 
@@ -514,7 +481,7 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
         <input
           ref={cameraInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           capture="environment"
           className="hidden"
           onChange={handleFileChange}
@@ -522,7 +489,7 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
         <input
           ref={galleryInputRef}
           type="file"
-          accept="image/*"
+          accept="image/*,.heic,.heif"
           className="hidden"
           onChange={handleFileChange}
         />

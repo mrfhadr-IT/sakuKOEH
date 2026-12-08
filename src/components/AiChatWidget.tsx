@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/finance/format';
 import { parseReceiptText } from '@/lib/finance/receipt-ocr';
+import { scanReceiptImage } from '@/lib/finance/scan-receipt-client';
 import { answerFinancialLiteracyQuestion } from '@/lib/finance/literacy';
 import type { AppCategory } from '@/types/database';
 
@@ -223,30 +224,46 @@ export default function AiChatWidget() {
     const imageUrl = URL.createObjectURL(file);
     pushMessage('user', '📷 Memindai foto struk / bukti pembayaran...', imageUrl);
     setPendingReceipt(null);
-    setOcrStatus('Memuat pemindai struk...');
+    setOcrStatus('Menganalisis foto struk dengan AI...');
 
     const activeCat = getActiveCategoryFromContext(pathname);
     let merchant = 'Pembayaran Struk';
     let amount = 0;
-    let type: 'in' | 'out' = 'out';
+    const type: 'in' | 'out' = 'out';
+    let scanErrorMsg: string | null = null;
 
     try {
-      const tesseract = await loadTesseractFromCdn();
-      if (tesseract) {
-        const result = await tesseract.recognize(file, 'eng', {
-          logger: (m) => {
-            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-              setOcrStatus(`Membaca struk... ${Math.round(m.progress * 100)}%`);
-            }
-          },
-        });
-        const parsed = parseReceiptText(result.data.text || '');
-        merchant = parsed.merchant;
-        amount = parsed.amount;
-        type = parsed.type;
+      const result = await scanReceiptImage(file);
+      if (!result.simulated) {
+        const parsed = result.receipt;
+        const itemLabel = parsed.items[0]?.name;
+        merchant = [parsed.merchant, itemLabel].filter(Boolean).join(' – ') || 'Pembayaran Struk';
+        amount = parsed.total && parsed.total > 0 ? parsed.total : 0;
+      } else {
+        // Fallback ke OCR lokal bila GEMINI_API_KEY belum diset
+        try {
+          const tesseract = await loadTesseractFromCdn();
+          if (tesseract) {
+            const ocrRes = await tesseract.recognize(file, 'eng', {
+              logger: (m) => {
+                if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+                  setOcrStatus(`Membaca struk... ${Math.round(m.progress * 100)}%`);
+                }
+              },
+            });
+            const parsed = parseReceiptText(ocrRes.data.text || '');
+            merchant = parsed.merchant;
+            amount = parsed.amount;
+          }
+        } catch {
+          scanErrorMsg = 'Mode simulasi aktif dan OCR lokal gagal dijalankan. Silakan isi nominal secara manual.';
+        }
       }
-    } catch {
-      // Fallback jika OCR gagal/offline: user tetap bisa isi manual di kartu konfirmasi
+    } catch (err) {
+      scanErrorMsg =
+        err instanceof Error
+          ? err.message
+          : 'Gagal membaca foto struk. Periksa koneksi atau kejernihan foto lalu coba lagi.';
     }
 
     setOcrStatus(null);
@@ -259,7 +276,12 @@ export default function AiChatWidget() {
       categoryId: cats[0]?.id ?? 'makan',
     });
 
-    if (amount > 0) {
+    if (scanErrorMsg) {
+      pushMessage(
+        'assistant',
+        `⚠️ ${scanErrorMsg}\nAnda tetap dapat mengisi detail transaksi secara manual di kartu konfirmasi di bawah ini.`
+      );
+    } else if (amount > 0) {
       pushMessage(
         'assistant',
         `Struk terbaca! Terdeteksi "${merchant}" sebesar ${formatRupiah(amount)}. Silakan periksa & klik Simpan ke Dashboard.`
@@ -465,7 +487,7 @@ export default function AiChatWidget() {
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/*"
+        accept="image/*,.heic,.heif"
         capture="environment"
         onChange={handleReceiptUpload}
         className="hidden"

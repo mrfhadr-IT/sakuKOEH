@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { TrendingUp, GraduationCap, Home, ChevronDown, User, LogOut, PlusSquare } from 'lucide-react';
 import Logo from '@/components/Logo';
 import { updateUserProfile } from '@/lib/firebase/db';
-import { signOut } from '@/lib/firebase/auth';
+import { useAuth } from '@/lib/firebase/AuthContext';
 import type { AppCategory } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import { useState } from 'react';
@@ -26,9 +26,11 @@ const categoryIcons: Record<AppCategory, React.ReactNode> = {
 
 export default function AppHeader({ activeCategory, ownedCategories, userFullName, avatarUrl, userId }: Props) {
   const router = useRouter();
+  const { logout } = useAuth();
   const config = getCategoryConfig(activeCategory);
   const [showCategoryMenu, setShowCategoryMenu] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const switchCategory = async (cat: AppCategory) => {
     setShowCategoryMenu(false);
     await updateUserProfile(userId, { active_category: cat });
@@ -36,8 +38,18 @@ export default function AppHeader({ activeCategory, ownedCategories, userFullNam
   };
 
   const handleLogout = async () => {
-    await signOut();
-    router.push('/');
+    if (loggingOut) return;
+    setLoggingOut(true);
+    setShowUserMenu(false);
+    try {
+      await logout();
+      router.replace('/');
+      router.refresh();
+    } catch (err) {
+      console.error('Logout gagal:', err);
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   return (
@@ -117,8 +129,13 @@ export default function AppHeader({ activeCategory, ownedCategories, userFullNam
               <Link href="/profil" onClick={() => setShowUserMenu(false)} className="flex items-center gap-2 px-3 py-2 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                 <User className="w-4 h-4" /> Profil
               </Link>
-              <button type="button" onClick={handleLogout} className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors">
-                <LogOut className="w-4 h-4" /> Keluar
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50 transition-colors disabled:opacity-50"
+              >
+                <LogOut className="w-4 h-4" /> {loggingOut ? 'Keluar...' : 'Keluar'}
               </button>
             </div>
           )}

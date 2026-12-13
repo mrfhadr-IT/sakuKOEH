@@ -404,16 +404,56 @@ export default function AiChatWidget() {
     return `Pesan diterima untuk mode ${activeCat.toUpperCase()}. Coba:\n• Klik ikon 📷 untuk scan foto struk\n• "Catat makan siang 25000"\n• "Jelaskan metode 50/30/20"\n• "Apa itu dana darurat?"\n• "Ringkasan saldo"`;
   };
 
-  const handleSend = (customText?: string) => {
+  const handleSend = async (customText?: string) => {
     const content = (customText ?? input).trim();
     if (!content) return;
     pushMessage('user', content);
     if (!customText) setInput('');
 
-    setTimeout(() => {
-      const reply = executeWorkflow(content);
-      pushMessage('assistant', reply);
-    }, 250);
+    const lower = content.toLowerCase();
+    const isLocalCommand =
+      /\b(catat|tambah|pindah|buka mode|ke mode|ringkas|saldo|laporan|cek uang|literasi|belajar keuangan)\b/.test(lower);
+
+    if (isLocalCommand) {
+      setTimeout(() => {
+        pushMessage('assistant', executeWorkflow(content));
+      }, 200);
+      return;
+    }
+
+    const activeCat = getActiveCategoryFromContext(pathname);
+    let summary: { totalIn: number; totalOut: number; balance: number; txCount: number } | undefined;
+    try {
+      const raw = localStorage.getItem(`dompetku.v1.${activeCat}`);
+      const data = raw ? JSON.parse(raw) : { S: { alok: 0 }, tx: [] };
+      const txs: { type: string; a: number }[] = Array.isArray(data.tx) ? data.tx : [];
+      const totalIn = Number(data.S?.alok || 0) + txs.filter((t) => t.type === 'in').reduce((s, t) => s + t.a, 0);
+      const totalOut = txs.filter((t) => t.type !== 'in').reduce((s, t) => s + t.a, 0);
+      summary = { totalIn, totalOut, balance: totalIn - totalOut, txCount: txs.length };
+    } catch {
+      // ignore
+    }
+
+    try {
+      const res = await fetch('/api/ai/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: content,
+          activeMode: activeCat,
+          financialSummary: summary,
+        }),
+      });
+      const json = (await res.json()) as { reply?: string; fallback?: boolean };
+      if (res.ok && !json.fallback && json.reply) {
+        pushMessage('assistant', json.reply);
+        return;
+      }
+    } catch {
+      // fallback ke engine lokal
+    }
+
+    pushMessage('assistant', executeWorkflow(content));
   };
 
   const toggleVoice = () => {

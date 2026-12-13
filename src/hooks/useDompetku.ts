@@ -219,7 +219,14 @@ export function useDompetku(category?: AppCategory) {
   }, [S, tx, targets, cats, incCats, resolvedCategory, hydrated]);
 
   const addTransaction = useCallback(
-    (type: 'in' | 'out', name: string, amount: number, categoryId: string, date: string) => {
+    (
+      type: 'in' | 'out',
+      name: string,
+      amount: number,
+      categoryId: string,
+      date: string,
+      receiptUrl?: string | null
+    ) => {
       const txId = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       const newTx: Transaction = {
         id: txId,
@@ -246,6 +253,7 @@ export function useDompetku(category?: AppCategory) {
           wallet_id: 'default',
           app_category: resolvedCategory,
           transaction_date: date,
+          receipt_url: receiptUrl ?? null,
           source: 'web',
         }).catch((e) => {
           pendingLocalTxRef.current.delete(txId);

@@ -155,9 +155,8 @@ export default function Transactions() {
   };
 
   const handleScannerConfirm = (data: ScannedTransaction) => {
-    // addTransaction signature: (type, name, amount, catId, date)
     const defaultCat = cats[0]?.id ?? 'makan';
-    addTransaction('out', data.note, data.amount, defaultCat, data.transaction_date);
+    addTransaction('out', data.note, data.amount, defaultCat, data.transaction_date, data.receipt_url);
     setShowScanner(false);
   };
 

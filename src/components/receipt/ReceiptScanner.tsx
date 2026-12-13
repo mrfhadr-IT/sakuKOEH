@@ -11,6 +11,7 @@ export interface ScannedTransaction {
   note: string;
   transaction_date: string;
   type: 'out';
+  receipt_url?: string | null;
 }
 
 interface Props {
@@ -194,7 +195,7 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
 
   // ── Confirm ────────────────────────────────────────────────────────────────
 
-  const handleConfirm = (e: React.FormEvent) => {
+  const handleConfirm = async (e: React.FormEvent) => {
     e.preventDefault();
     const amount = Number(editAmount);
     if (!amount || amount <= 0) {
@@ -202,45 +203,36 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
       return;
     }
 
-    const txData: ScannedTransaction = {
-      amount,
-      note: editNote.trim() || (receipt?.merchant ?? 'Belanja'),
-      transaction_date: editDate || new Date().toISOString().slice(0, 10),
-      type: 'out',
-    };
-
-    // Simpan foto struk ke Firebase Storage jika ada
+    let receiptUrl: string | null = null;
+    // Upload foto struk ke Firebase Storage jika ada, lalu serahkan penyimpanan transaksi ke onConfirm (satu dokumen saja)
     if (selectedFile && typeof window !== 'undefined') {
-      import('firebase/storage').then(({ getStorage, ref, uploadBytes, getDownloadURL }) => {
-        import('@/lib/firebase/config').then(({ auth }) => {
-          const user = auth.currentUser;
-          if (!user) return;
+      try {
+        const [{ getStorage, ref, uploadBytes, getDownloadURL }, { auth }] = await Promise.all([
+          import('firebase/storage'),
+          import('@/lib/firebase/config'),
+        ]);
+        const user = auth.currentUser;
+        if (user) {
           const storage = getStorage();
           const fileRef = ref(
             storage,
             `receipts/${user.uid}/${Date.now()}.${selectedFile.name.split('.').pop() ?? 'jpg'}`
           );
-          uploadBytes(fileRef, selectedFile)
-            .then(() => getDownloadURL(fileRef))
-            .then((url) => {
-              // Simpan transaksi ke Firestore dengan URL foto struk
-              import('@/lib/firebase/db').then(({ addTransaction: fbAdd }) => {
-                fbAdd(user.uid, {
-                  type: 'expense',
-                  amount: txData.amount,
-                  note: txData.note,
-                  category_id: null,
-                  wallet_id: 'default',
-                  app_category: activeMode,
-                  transaction_date: txData.transaction_date,
-                  receipt_url: url,
-                }).catch((err) => console.warn('[Firestore] simpan struk gagal:', err));
-              });
-            })
-            .catch((err) => console.warn('[Storage] upload struk gagal:', err));
-        });
-      });
+          await uploadBytes(fileRef, selectedFile);
+          receiptUrl = await getDownloadURL(fileRef);
+        }
+      } catch (err) {
+        console.warn('[Storage] upload struk gagal:', err);
+      }
     }
+
+    const txData: ScannedTransaction = {
+      amount,
+      note: editNote.trim() || (receipt?.merchant ?? 'Belanja'),
+      transaction_date: editDate || new Date().toISOString().slice(0, 10),
+      type: 'out',
+      receipt_url: receiptUrl,
+    };
 
     onConfirm(txData);
   };
@@ -384,7 +376,7 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
                 <div className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200">
                   <AlertCircle className="w-4 h-4 text-amber-500 mt-0.5 flex-shrink-0" />
                   <p className="text-xs text-amber-700">
-                    Mode simulasi — GOOGLE_VISION_API_KEY belum diset. Isi data transaksi secara manual.
+                    Mode simulasi — GEMINI_API_KEY belum diset. Isi data transaksi secara manual.
                   </p>
                 </div>
               )}

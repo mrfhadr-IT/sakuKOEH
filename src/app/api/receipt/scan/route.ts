@@ -21,6 +21,95 @@ export interface ParsedReceipt {
   rawText: string;
 }
 
+// Model Gemini aktif terbaru pada endpoint v1beta dengan urutan fallback
+const GEMINI_RECEIPT_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash',
+] as const;
+
+const RECEIPT_PROMPT = `Kamu adalah sistem OCR untuk struk belanja Indonesia. Baca struk ini dan ekstrak data berikut dalam format JSON.
+
+Kembalikan HANYA JSON valid (tanpa markdown, tanpa kode blok), dengan struktur:
+{
+  "merchant": "nama toko/merchant atau null",
+  "date": "YYYY-MM-DD atau null",
+  "time": "HH:MM atau null",
+  "items": [{"name": "nama item", "qty": 1, "price": 15000}],
+  "subtotal": 15000,
+  "discount": 0,
+  "tax": 0,
+  "total": 15000,
+  "paymentMethod": "TUNAI/QRIS/DEBIT/KREDIT/TRANSFER atau null"
+}
+
+Aturan:
+- Semua harga dalam angka (integer), tanpa Rp atau titik
+- Jika informasi tidak ada, gunakan null
+- total WAJIB diisi jika terlihat di struk
+- Jangan mengarang data yang tidak ada di struk`;
+
+function formatGeminiError(status: number, errText: string): string {
+  try {
+    const errJson = JSON.parse(errText);
+    const reason = errJson?.error?.details?.[0]?.reason;
+    const message: string | undefined = errJson?.error?.message;
+
+    if (status === 401 || reason === 'ACCESS_TOKEN_TYPE_UNSUPPORTED') {
+      return (
+        'GEMINI_API_KEY ditolak oleh Google (401 ACCESS_TOKEN_TYPE_UNSUPPORTED). ' +
+        'Jika memakai key berawalan "AQ.", pastikan di Google Cloud Console -> Credentials ' +
+        'pembatasan API memilih "Generative Language API" (bukan "Gemini API"), ' +
+        'atau buat API key baru dari Google AI Studio pada project yang mengaktifkan Generative Language API.'
+      );
+    }
+    if (status === 429) {
+      return 'Kuota Gemini API sedang penuh (429). Coba lagi beberapa saat.';
+    }
+    return message ?? `Gemini API error (${status}).`;
+  } catch {
+    return `Gemini API error (${status}).`;
+  }
+}
+
+async function callGeminiVision(
+  model: string,
+  apiKey: string,
+  safeMimeType: string,
+  cleanBase64: string
+) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  return fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      // Header x-goog-api-key direkomendasikan untuk key AIza... maupun AQ....
+      'x-goog-api-key': apiKey,
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          parts: [
+            { text: RECEIPT_PROMPT },
+            {
+              inline_data: {
+                mime_type: safeMimeType,
+                data: cleanBase64,
+              },
+            },
+          ],
+        },
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens: 1024,
+        responseMimeType: 'application/json',
+      },
+    }),
+    signal: AbortSignal.timeout(30_000),
+  });
+}
+
 // ─── POST handler ─────────────────────────────────────────────────────────────
 
 export async function POST(request: Request) {
@@ -35,7 +124,6 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'imageBase64 wajib diisi.' }, { status: 400 });
     }
 
-    // Bersihkan base64 — hapus data URI prefix jika ada
     const cleanBase64 = imageBase64.includes(',')
       ? imageBase64.split(',')[1]
       : imageBase64;
@@ -45,8 +133,7 @@ export async function POST(request: Request) {
     }
 
     const safeMimeType = (mimeType ?? 'image/jpeg').split(';')[0].trim() || 'image/jpeg';
-
-    const geminiKey = process.env.GEMINI_API_KEY;
+    const geminiKey = process.env.GEMINI_API_KEY?.trim();
 
     // ── Simulation mode (no key) ──────────────────────────────────────────────
     if (!geminiKey) {
@@ -63,69 +150,39 @@ export async function POST(request: Request) {
       });
     }
 
-    // ── Gemini Vision API (gemini-2.0-flash) ─────────────────────────────────
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiKey}`;
+    // ── Gemini Vision API (model terbaru + fallback) ──────────────────────────
+    let geminiRes: Response | null = null;
+    let lastErrStatus = 502;
+    let lastErrText = '';
+    let usedModel: string = GEMINI_RECEIPT_MODELS[0];
 
-    const prompt = `Kamu adalah sistem OCR untuk struk belanja Indonesia. Baca struk ini dan ekstrak data berikut dalam format JSON.
+    for (const model of GEMINI_RECEIPT_MODELS) {
+      usedModel = model;
+      const attempt = await callGeminiVision(model, geminiKey, safeMimeType, cleanBase64);
+      if (attempt.ok) {
+        geminiRes = attempt;
+        break;
+      }
 
-Kembalikan HANYA JSON valid (tanpa markdown, tanpa kode blok), dengan struktur:
-{
-  "merchant": "nama toko/merchant atau null",
-  "date": "YYYY-MM-DD atau null",
-  "time": "HH:MM atau null",
-  "items": [{"name": "nama item", "qty": 1, "price": 15000}],
-  "subtotal": 15000 atau null,
-  "discount": 0 atau null,
-  "tax": 0 atau null,
-  "total": 15000,
-  "paymentMethod": "TUNAI/QRIS/DEBIT/KREDIT/TRANSFER atau null"
-}
+      lastErrStatus = attempt.status;
+      lastErrText = await attempt.text();
+      console.error(`Gemini API error [${model}]:`, attempt.status, lastErrText);
 
-Aturan:
-- Semua harga dalam angka (integer), tanpa Rp atau titik
-- Jika informasi tidak ada, gunakan null
-- total WAJIB diisi jika terlihat di struk
-- Jangan mengarang data yang tidak ada di struk`;
+      // Jika auth/key error (401/403), tidak perlu coba model lain
+      if (attempt.status === 401 || attempt.status === 403) {
+        break;
+      }
+      // Untuk 404 (model pensiun) atau 429/503, lanjut ke model fallback berikutnya
+    }
 
-    const geminiRes = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inline_data: {
-                  mime_type: safeMimeType,
-                  data: cleanBase64,
-                },
-              },
-            ],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.1,
-          maxOutputTokens: 1024,
-        },
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-
-    if (!geminiRes.ok) {
-      const errText = await geminiRes.text();
-      console.error('Gemini API error:', geminiRes.status, errText);
-      let errMsg = `Gemini API error (${geminiRes.status}).`;
-      try {
-        const errJson = JSON.parse(errText);
-        errMsg = errJson?.error?.message ?? errMsg;
-      } catch { /* ignore */ }
-      return NextResponse.json({ error: errMsg }, { status: 502 });
+    if (!geminiRes || !geminiRes.ok) {
+      return NextResponse.json(
+        { error: formatGeminiError(lastErrStatus, lastErrText) },
+        { status: lastErrStatus === 401 || lastErrStatus === 403 ? lastErrStatus : 502 }
+      );
     }
 
     const geminiJson = await geminiRes.json();
-
-    // Ambil teks respons dari Gemini
     const rawResponse: string =
       geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
 
@@ -136,10 +193,8 @@ Aturan:
       }, { status: 422 });
     }
 
-    // Parse JSON dari respons Gemini
     let parsed: Omit<ParsedReceipt, 'rawText'>;
     try {
-      // Bersihkan markdown code block jika ada
       const cleaned = rawResponse
         .replace(/```json\s*/gi, '')
         .replace(/```\s*/gi, '')
@@ -149,8 +204,7 @@ Aturan:
       const jsonEnd = cleaned.lastIndexOf('}');
       if (jsonStart === -1 || jsonEnd === -1) throw new Error('No JSON found');
 
-      const jsonStr = cleaned.slice(jsonStart, jsonEnd + 1);
-      parsed = JSON.parse(jsonStr);
+      parsed = JSON.parse(cleaned.slice(jsonStart, jsonEnd + 1));
     } catch (e) {
       console.error('Failed to parse Gemini response:', rawResponse, e);
       return NextResponse.json({
@@ -159,7 +213,6 @@ Aturan:
       }, { status: 422 });
     }
 
-    // Validasi & normalisasi
     const receipt: ParsedReceipt = {
       merchant: typeof parsed.merchant === 'string' ? parsed.merchant : null,
       date: typeof parsed.date === 'string' ? parsed.date : null,
@@ -181,8 +234,7 @@ Aturan:
       rawText: rawResponse,
     };
 
-    return NextResponse.json({ success: true, receipt });
-
+    return NextResponse.json({ success: true, model: usedModel, receipt });
   } catch (err) {
     console.error('Receipt scan error:', err);
     return NextResponse.json(

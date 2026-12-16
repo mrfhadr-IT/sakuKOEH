@@ -1,8 +1,10 @@
 import { NextResponse } from 'next/server';
 import type { AppCategory } from '@/types/database';
-import { callGemini, GEMINI_PRIMARY_MODEL } from '@/lib/geminiClient';
+import { callGemini, GEMINI_DEFAULT_MODELS } from '@/lib/geminiClient';
 
-const GEMINI_CHAT_MODELS = [GEMINI_PRIMARY_MODEL, 'gemini-2.5-flash'] as const;
+export const maxDuration = 60;
+
+const GEMINI_CHAT_MODELS = GEMINI_DEFAULT_MODELS;
 
 interface ChatRequestBody {
   message?: string;
@@ -17,7 +19,7 @@ interface ChatRequestBody {
 
 /**
  * POST /api/ai/chat
- * Asisten AI sakuKOEH berbasis Gemini 3.8 Flash (Interactions API + generateContent fallback).
+ * Asisten AI sakuKOEH berbasis Gemini 3.5 Flash-Lite / 3.8 Flash (Interactions API + generateContent fallback).
  * Jika GEMINI_API_KEY belum diset atau gagal auth, mengembalikan fallback: true
  * agar UI chat tetap berjalan mulus memakai engine lokal.
  */
@@ -55,9 +57,8 @@ export async function POST(request: Request) {
         model,
         input: message,
         systemInstruction: systemPrompt,
-        temperature: 0.4,
-        maxOutputTokens: 512,
-        timeoutMs: 15_000,
+        maxOutputTokens: 1024,
+        timeoutMs: 10_000,
       });
 
       if (attempt.ok && attempt.text) {

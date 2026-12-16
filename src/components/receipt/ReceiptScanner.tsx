@@ -170,13 +170,25 @@ export default function ReceiptScanner({ onConfirm, onClose, activeMode = 'pelaj
 
       // Step 3 — susun data transaksi
       setLoadingStep(2);
-      const json = await res.json();
-
-      if (!res.ok) {
-        throw new Error(json?.error ?? 'Gagal memproses struk.');
+      const rawText = await res.text();
+      let json: Record<string, unknown> = {};
+      try {
+        json = JSON.parse(rawText) as Record<string, unknown>;
+      } catch {
+        throw new Error(
+          res.ok
+            ? 'Respons server tidak valid. Coba lagi.'
+            : `Server mengembalikan error (${res.status}). Coba lagi beberapa saat.`
+        );
       }
 
-      const parsed: ParsedReceipt = json.receipt;
+      if (!res.ok) {
+        throw new Error(
+          typeof json.error === 'string' ? json.error : 'Gagal memproses struk.'
+        );
+      }
+
+      const parsed = json.receipt as ParsedReceipt;
       setSimulated(!!json.simulated);
       setReceipt(parsed);
 

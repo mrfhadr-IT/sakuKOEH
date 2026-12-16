@@ -2,8 +2,10 @@ import { NextResponse } from 'next/server';
 import {
   callGemini,
   formatGeminiError,
-  GEMINI_PRIMARY_MODEL,
+  GEMINI_DEFAULT_MODELS,
 } from '@/lib/geminiClient';
+
+export const maxDuration = 60;
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -26,8 +28,8 @@ export interface ParsedReceipt {
   rawText: string;
 }
 
-// Model Gemini terbaru (gemini-3.8-flash) via Interactions API + fallback generateContent
-const GEMINI_RECEIPT_MODELS = [GEMINI_PRIMARY_MODEL, 'gemini-2.5-flash'] as const;
+// Model Gemini aktif: gemini-3.5-flash-lite (utama) + gemini-3.8-flash (fallback) via Interactions API
+const GEMINI_RECEIPT_MODELS = GEMINI_DEFAULT_MODELS;
 
 const RECEIPT_PROMPT = `Kamu adalah sistem OCR untuk struk belanja Indonesia. Baca struk ini dan ekstrak data berikut dalam format JSON.
 
@@ -92,10 +94,12 @@ export async function POST(request: Request) {
       });
     }
 
-    // ── Gemini Vision via Interactions API (`gemini-3.8-flash`) + fallback ──
+    // ── Gemini Vision via Interactions API (`gemini-3.5-flash-lite`) + fallback ──
     let rawResponse = '';
     let lastErrStatus = 502;
     let lastErrText = '';
+    let firstErrStatus = 0;
+    let firstErrText = '';
     let usedModel: string = GEMINI_RECEIPT_MODELS[0];
 
     for (const model of GEMINI_RECEIPT_MODELS) {
@@ -107,10 +111,9 @@ export async function POST(request: Request) {
           { type: 'text', text: RECEIPT_PROMPT },
           { type: 'image', mime_type: safeMimeType, data: cleanBase64 },
         ],
-        temperature: 0.1,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 2048,
         responseMimeType: 'application/json',
-        timeoutMs: 30_000,
+        timeoutMs: 12_000,
       });
 
       if (attempt.ok && attempt.text) {
@@ -118,6 +121,10 @@ export async function POST(request: Request) {
         break;
       }
 
+      if (!firstErrStatus) {
+        firstErrStatus = attempt.status;
+        firstErrText = attempt.errorText;
+      }
       lastErrStatus = attempt.status;
       lastErrText = attempt.errorText;
       console.error(
@@ -133,9 +140,12 @@ export async function POST(request: Request) {
     }
 
     if (!rawResponse) {
+      const errStatus = firstErrStatus || lastErrStatus;
+      const errText = firstErrText || lastErrText;
+      const httpStatus = [401, 403, 422, 429, 504].includes(errStatus) ? errStatus : 502;
       return NextResponse.json(
-        { error: formatGeminiError(lastErrStatus, lastErrText) },
-        { status: lastErrStatus === 401 || lastErrStatus === 403 ? lastErrStatus : 502 }
+        { error: formatGeminiError(errStatus, errText) },
+        { status: httpStatus }
       );
     }
 
@@ -182,9 +192,14 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ success: true, model: usedModel, receipt });
   } catch (err) {
+    const detail = err instanceof Error ? err.message : '';
     console.error('Receipt scan error:', err);
     return NextResponse.json(
-      { error: 'Terjadi kesalahan saat memproses struk. Coba lagi.' },
+      {
+        error: detail
+          ? `Terjadi kesalahan saat memproses struk: ${detail}`
+          : 'Terjadi kesalahan saat memproses struk. Coba lagi.',
+      },
       { status: 500 }
     );
   }

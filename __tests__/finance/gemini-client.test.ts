@@ -12,10 +12,11 @@ import { POST as scanPost } from '@/app/api/receipt/scan/route';
 describe('geminiClient', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
-  it('mengekstrak teks dari format Interactions API steps[]', () => {
+  it('mengekstrak teks dari format Interactions API steps[] sambil melewati blok thought', () => {
     const payload = {
       id: 'int_123',
       status: 'completed',
@@ -23,23 +24,38 @@ describe('geminiClient', () => {
         { type: 'thought', content: [{ type: 'text', text: 'internal reasoning' }] },
         {
           type: 'model_output',
-          content: [{ type: 'text', text: '{"merchant":"Indomaret","total":25000}' }],
+          content: [
+            { type: 'thought', text: 'more thinking' },
+            { type: 'text', text: '{"merchant":"Indomaret","total":25000}' },
+          ],
         },
       ],
     };
     expect(extractGeminiText(payload)).toBe('{"merchant":"Indomaret","total":25000}');
   });
 
-  it('mengekstrak teks dari format legacy outputs[] dan candidates[]', () => {
+  it('mengekstrak teks dari format outputs[] dan candidates[] serta melewati thought', () => {
     expect(
       extractGeminiText({
-        outputs: [{ content: [{ type: 'text', text: 'Halo dari outputs' }] }],
+        outputs: [
+          { type: 'thought', text: 'thinking' },
+          { type: 'text', text: 'Halo dari outputs' },
+        ],
       })
     ).toBe('Halo dari outputs');
 
     expect(
       extractGeminiText({
-        candidates: [{ content: { parts: [{ text: 'Halo dari generateContent' }] } }],
+        candidates: [
+          {
+            content: {
+              parts: [
+                { thought: true, text: 'reasoning' },
+                { text: 'Halo dari generateContent' },
+              ],
+            },
+          },
+        ],
       })
     ).toBe('Halo dari generateContent');
   });
@@ -58,11 +74,11 @@ describe('geminiClient', () => {
     expect(msg).toContain('Generative Language API');
   });
 
-  it('memanggil Interactions API dengan model gemini-3.8-flash terlebih dahulu', async () => {
+  it('memanggil Interactions API dengan model gemini-3.5-flash-lite tanpa parameter temperature', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          steps: [{ type: 'model_output', content: [{ type: 'text', text: 'OK 3.8' }] }],
+          steps: [{ type: 'model_output', content: [{ type: 'text', text: 'OK 3.5 Lite' }] }],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
@@ -77,16 +93,22 @@ describe('geminiClient', () => {
 
     expect(result.ok).toBe(true);
     expect(result.endpoint).toBe('interactions');
-    expect(result.model).toBe(GEMINI_PRIMARY_MODEL);
-    expect(result.text).toBe('OK 3.8');
+    expect(result.model).toBe('gemini-3.5-flash-lite');
+    expect(result.text).toBe('OK 3.5 Lite');
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0][0]).toBe(GEMINI_INTERACTIONS_URL);
+
+    const sentBody = JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? '{}'));
+    expect(sentBody.generation_config?.temperature).toBeUndefined();
+    expect(sentBody.generation_config?.thinking_level).toBe('low');
   });
 
-  it('fallback ke generateContent jika Interactions API mengembalikan 404/400', async () => {
+  it('menangani TimeoutError/network failure dengan aman dan melanjutkan fallback ke generateContent', async () => {
+    const timeoutErr = new Error('The operation timed out');
+    timeoutErr.name = 'TimeoutError';
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(new Response('{"error":{"message":"Not found"}}', { status: 404 }))
+      .mockRejectedValueOnce(timeoutErr)
       .mockResolvedValueOnce(
         new Response(
           JSON.stringify({
@@ -99,7 +121,7 @@ describe('geminiClient', () => {
 
     const result = await callGemini({
       apiKey: 'test-key',
-      input: 'Tes fallback',
+      input: 'Tes timeout fallback',
     });
 
     expect(result.ok).toBe(true);
@@ -127,17 +149,12 @@ describe('geminiClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('POST /api/ai/chat mengembalikan reply dari gemini-3.8-flash Interactions API', async () => {
+  it('POST /api/ai/chat mengembalikan reply dari gemini-3.5-flash-lite Interactions API', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key');
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(
         JSON.stringify({
-          steps: [
-            {
-              type: 'model_output',
-              content: [{ type: 'text', text: 'Dana darurat idealnya 3-6 bulan pengeluaran.' }],
-            },
-          ],
+          outputs: [{ type: 'text', text: 'Dana darurat idealnya 3-6 bulan pengeluaran.' }],
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )
@@ -158,10 +175,9 @@ describe('geminiClient', () => {
     expect(json.model).toBe(GEMINI_PRIMARY_MODEL);
     expect(json.endpoint).toBe('interactions');
     expect(json.reply).toContain('Dana darurat');
-    vi.unstubAllEnvs();
   });
 
-  it('POST /api/receipt/scan mem-parsing JSON struk dari gemini-3.8-flash Interactions API', async () => {
+  it('POST /api/receipt/scan mem-parsing JSON struk dari gemini-3.5-flash-lite Interactions API', async () => {
     vi.stubEnv('GEMINI_API_KEY', 'test-key');
     const fetchMock = vi.fn().mockResolvedValueOnce(
       new Response(
@@ -197,6 +213,24 @@ describe('geminiClient', () => {
     expect(json.model).toBe(GEMINI_PRIMARY_MODEL);
     expect(json.receipt.merchant).toBe('Kario Jaya Shop');
     expect(json.receipt.total).toBe(70000);
-    vi.unstubAllEnvs();
+  });
+
+  it('POST /api/receipt/scan mengembalikan 504 dengan pesan timeout jelas jika seluruh attempt timeout (bukan 500)', async () => {
+    vi.stubEnv('GEMINI_API_KEY', 'test-key');
+    const timeoutErr = new Error('timeout');
+    timeoutErr.name = 'TimeoutError';
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(timeoutErr));
+
+    const res = await scanPost(
+      new Request('http://localhost/api/receipt/scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageBase64: 'A'.repeat(160), mimeType: 'image/jpeg' }),
+      })
+    );
+    const json = await res.json();
+
+    expect(res.status).toBe(504);
+    expect(json.error).toContain('batas waktu');
   });
 });

@@ -1,10 +1,8 @@
 import { NextResponse } from 'next/server';
 import type { AppCategory } from '@/types/database';
+import { callGemini, GEMINI_PRIMARY_MODEL } from '@/lib/geminiClient';
 
-const GEMINI_CHAT_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-] as const;
+const GEMINI_CHAT_MODELS = [GEMINI_PRIMARY_MODEL, 'gemini-2.5-flash'] as const;
 
 interface ChatRequestBody {
   message?: string;
@@ -19,7 +17,7 @@ interface ChatRequestBody {
 
 /**
  * POST /api/ai/chat
- * Asisten AI sakuKOEH berbasis Gemini 2.5 Flash API.
+ * Asisten AI sakuKOEH berbasis Gemini 3.8 Flash (Interactions API + generateContent fallback).
  * Jika GEMINI_API_KEY belum diset atau gagal auth, mengembalikan fallback: true
  * agar UI chat tetap berjalan mulus memakai engine lokal.
  */
@@ -52,31 +50,31 @@ export async function POST(request: Request) {
     ].join('\n');
 
     for (const model of GEMINI_CHAT_MODELS) {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': geminiKey,
-        },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: message }] }],
-          generationConfig: { temperature: 0.4, maxOutputTokens: 512 },
-        }),
-        signal: AbortSignal.timeout(15_000),
+      const attempt = await callGemini({
+        apiKey: geminiKey,
+        model,
+        input: message,
+        systemInstruction: systemPrompt,
+        temperature: 0.4,
+        maxOutputTokens: 512,
+        timeoutMs: 15_000,
       });
 
-      if (res.ok) {
-        const json = await res.json();
-        const reply: string = json?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() ?? '';
-        if (reply) {
-          return NextResponse.json({ reply, model, fallback: false });
-        }
-      } else if (res.status === 401 || res.status === 403) {
-        const errText = await res.text().catch(() => '');
-        console.warn(`[ai/chat] Gemini auth error (${res.status}):`, errText.slice(0, 200));
-        return NextResponse.json({ fallback: true, status: res.status });
+      if (attempt.ok && attempt.text) {
+        return NextResponse.json({
+          reply: attempt.text,
+          model: attempt.model,
+          endpoint: attempt.endpoint,
+          fallback: false,
+        });
+      }
+
+      if (attempt.status === 401 || attempt.status === 403) {
+        console.warn(
+          `[ai/chat] Gemini auth error (${attempt.status}):`,
+          attempt.errorText.slice(0, 200)
+        );
+        return NextResponse.json({ fallback: true, status: attempt.status });
       }
     }
 

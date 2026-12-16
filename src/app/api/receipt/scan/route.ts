@@ -1,4 +1,9 @@
 import { NextResponse } from 'next/server';
+import {
+  callGemini,
+  formatGeminiError,
+  GEMINI_PRIMARY_MODEL,
+} from '@/lib/geminiClient';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -21,12 +26,8 @@ export interface ParsedReceipt {
   rawText: string;
 }
 
-// Model Gemini aktif terbaru pada endpoint v1beta dengan urutan fallback
-const GEMINI_RECEIPT_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash',
-] as const;
+// Model Gemini terbaru (gemini-3.8-flash) via Interactions API + fallback generateContent
+const GEMINI_RECEIPT_MODELS = [GEMINI_PRIMARY_MODEL, 'gemini-2.5-flash'] as const;
 
 const RECEIPT_PROMPT = `Kamu adalah sistem OCR untuk struk belanja Indonesia. Baca struk ini dan ekstrak data berikut dalam format JSON.
 
@@ -49,66 +50,7 @@ Aturan:
 - total WAJIB diisi jika terlihat di struk
 - Jangan mengarang data yang tidak ada di struk`;
 
-function formatGeminiError(status: number, errText: string): string {
-  try {
-    const errJson = JSON.parse(errText);
-    const reason = errJson?.error?.details?.[0]?.reason;
-    const message: string | undefined = errJson?.error?.message;
-
-    if (status === 401 || reason === 'ACCESS_TOKEN_TYPE_UNSUPPORTED') {
-      return (
-        'GEMINI_API_KEY ditolak oleh Google (401 ACCESS_TOKEN_TYPE_UNSUPPORTED). ' +
-        'Jika memakai key berawalan "AQ.", pastikan di Google Cloud Console -> Credentials ' +
-        'pembatasan API memilih "Generative Language API" (bukan "Gemini API"), ' +
-        'atau buat API key baru dari Google AI Studio pada project yang mengaktifkan Generative Language API.'
-      );
-    }
-    if (status === 429) {
-      return 'Kuota Gemini API sedang penuh (429). Coba lagi beberapa saat.';
-    }
-    return message ?? `Gemini API error (${status}).`;
-  } catch {
-    return `Gemini API error (${status}).`;
-  }
-}
-
-async function callGeminiVision(
-  model: string,
-  apiKey: string,
-  safeMimeType: string,
-  cleanBase64: string
-) {
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  return fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      // Header x-goog-api-key direkomendasikan untuk key AIza... maupun AQ....
-      'x-goog-api-key': apiKey,
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          parts: [
-            { text: RECEIPT_PROMPT },
-            {
-              inline_data: {
-                mime_type: safeMimeType,
-                data: cleanBase64,
-              },
-            },
-          ],
-        },
-      ],
-      generationConfig: {
-        temperature: 0.1,
-        maxOutputTokens: 1024,
-        responseMimeType: 'application/json',
-      },
-    }),
-    signal: AbortSignal.timeout(30_000),
-  });
-}
+// Menggunakan shared client `@/lib/geminiClient` (Interactions API + generateContent fallback)
 
 // ─── POST handler ─────────────────────────────────────────────────────────────
 
@@ -150,47 +92,51 @@ export async function POST(request: Request) {
       });
     }
 
-    // ── Gemini Vision API (model terbaru + fallback) ──────────────────────────
-    let geminiRes: Response | null = null;
+    // ── Gemini Vision via Interactions API (`gemini-3.8-flash`) + fallback ──
+    let rawResponse = '';
     let lastErrStatus = 502;
     let lastErrText = '';
     let usedModel: string = GEMINI_RECEIPT_MODELS[0];
 
     for (const model of GEMINI_RECEIPT_MODELS) {
       usedModel = model;
-      const attempt = await callGeminiVision(model, geminiKey, safeMimeType, cleanBase64);
-      if (attempt.ok) {
-        geminiRes = attempt;
+      const attempt = await callGemini({
+        apiKey: geminiKey,
+        model,
+        input: [
+          { type: 'text', text: RECEIPT_PROMPT },
+          { type: 'image', mime_type: safeMimeType, data: cleanBase64 },
+        ],
+        temperature: 0.1,
+        maxOutputTokens: 1024,
+        responseMimeType: 'application/json',
+        timeoutMs: 30_000,
+      });
+
+      if (attempt.ok && attempt.text) {
+        rawResponse = attempt.text;
         break;
       }
 
       lastErrStatus = attempt.status;
-      lastErrText = await attempt.text();
-      console.error(`Gemini API error [${model}]:`, attempt.status, lastErrText);
+      lastErrText = attempt.errorText;
+      console.error(
+        `Gemini API error [${model}/${attempt.endpoint}]:`,
+        attempt.status,
+        lastErrText
+      );
 
       // Jika auth/key error (401/403), tidak perlu coba model lain
       if (attempt.status === 401 || attempt.status === 403) {
         break;
       }
-      // Untuk 404 (model pensiun) atau 429/503, lanjut ke model fallback berikutnya
     }
 
-    if (!geminiRes || !geminiRes.ok) {
+    if (!rawResponse) {
       return NextResponse.json(
         { error: formatGeminiError(lastErrStatus, lastErrText) },
         { status: lastErrStatus === 401 || lastErrStatus === 403 ? lastErrStatus : 502 }
       );
-    }
-
-    const geminiJson = await geminiRes.json();
-    const rawResponse: string =
-      geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text ?? '';
-
-    if (!rawResponse) {
-      return NextResponse.json({
-        success: false,
-        error: 'Gemini tidak menghasilkan respons. Coba foto yang lebih jelas.',
-      }, { status: 422 });
     }
 
     let parsed: Omit<ParsedReceipt, 'rawText'>;

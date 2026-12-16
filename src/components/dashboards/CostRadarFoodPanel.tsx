@@ -47,15 +47,18 @@ export default function CostRadarFoodPanel({
 
   // Muat & simpan preferensi makanan pengguna
   useEffect(() => {
-    try {
-      const saved = localStorage.getItem('sakukita.food.preferences');
-      if (saved) {
-        const p = JSON.parse(saved);
-        if (typeof p.healthyOnly === 'boolean') setHealthyOnly(p.healthyOnly);
-        if (typeof p.simpleOnly === 'boolean') setSimpleOnly(p.simpleOnly);
-        if (typeof p.servings === 'number') setServings(p.servings);
-      }
-    } catch { /* ignore */ }
+    const timer = setTimeout(() => {
+      try {
+        const saved = localStorage.getItem('sakukita.food.preferences');
+        if (saved) {
+          const p = JSON.parse(saved);
+          if (typeof p.healthyOnly === 'boolean') setHealthyOnly(p.healthyOnly);
+          if (typeof p.simpleOnly === 'boolean') setSimpleOnly(p.simpleOnly);
+          if (typeof p.servings === 'number') setServings(p.servings);
+        }
+      } catch { /* ignore */ }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   useEffect(() => {
@@ -331,48 +334,48 @@ export default function CostRadarFoodPanel({
   };
 
   return (
-    <div className="pt-4 border-t border-indigo-100 space-y-4">
+    <div className="space-y-4">
       {/* Banner Anggaran Makanan Dinamis */}
-      <div className="rounded-xl bg-gradient-to-r from-indigo-50 to-blue-50 border border-indigo-200 p-3.5 space-y-1.5">
+      <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-indigo-900 uppercase tracking-wider">
-            Smart Food & Budget Recommendation
+          <span className="text-xs font-extrabold text-emerald-900 uppercase tracking-wider">
+            Rekomendasi Makanan Hemat
           </span>
-          <span className="text-xs font-bold text-indigo-700 bg-white px-2.5 py-0.5 rounded-full border border-indigo-200">
+          <span className="text-xs font-bold text-emerald-800 bg-white px-2.5 py-1 rounded-full border border-emerald-200 tabular-nums">
             Sisa Harian: {formatRupiah(budgetCtx.remainingToday)}
           </span>
         </div>
-        <p className="text-xs text-indigo-800">{budgetCtx.statusMessage}</p>
-        <p className="text-[11px] text-indigo-600">
+        <p className="text-xs text-emerald-900">{budgetCtx.statusMessage}</p>
+        <p className="text-[11px] text-emerald-800 tabular-nums">
           Batas harian: {formatRupiah(budgetCtx.dailyLimit)} • Pengeluaran hari ini: {formatRupiah(budgetCtx.spentToday)}
         </p>
       </div>
 
       {/* 3 Tabs */}
-      <div className="grid grid-cols-3 gap-1.5 bg-gray-100 p-1 rounded-xl">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-gray-100 p-1.5 rounded-xl">
         <button
           type="button"
           onClick={() => setActiveTab('resep')}
-          className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
             activeTab === 'resep'
-              ? 'bg-white text-indigo-700 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-gray-700 hover:bg-white/70 hover:text-gray-900'
           }`}
         >
-          <Utensils className="w-3.5 h-3.5" />
-          RESEP HEMAT
+          <Utensils className="w-4 h-4" aria-hidden="true" />
+          <span>Resep Hemat</span>
         </button>
         <button
           type="button"
           onClick={() => setActiveTab('tempat')}
-          className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
             activeTab === 'tempat'
-              ? 'bg-white text-indigo-700 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-gray-700 hover:bg-white/70 hover:text-gray-900'
           }`}
         >
-          <MapPin className="w-3.5 h-3.5" />
-          TEMPAT SEKITAR
+          <MapPin className="w-4 h-4" aria-hidden="true" />
+          <span>Tempat Sekitar</span>
         </button>
         <button
           type="button"
@@ -380,14 +383,14 @@ export default function CostRadarFoodPanel({
             setActiveTab('foodierate');
             if (frItems.length === 0 && !frLoading) fetchFoodierate();
           }}
-          className={`py-2 px-2 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1 transition-all ${
+          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
             activeTab === 'foodierate'
-              ? 'bg-white text-indigo-700 shadow-sm'
-              : 'text-gray-600 hover:text-gray-900'
+              ? 'bg-emerald-600 text-white shadow-sm'
+              : 'text-gray-700 hover:bg-white/70 hover:text-gray-900'
           }`}
         >
-          <Tag className="w-3.5 h-3.5" />
-          MENU & HARGA
+          <Tag className="w-4 h-4" aria-hidden="true" />
+          <span>Menu &amp; Harga</span>
         </button>
       </div>
 
@@ -532,9 +535,9 @@ export default function CostRadarFoodPanel({
               type="button"
               onClick={handleUseGeolocation}
               disabled={loadingPlaces}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl flex-shrink-0 disabled:opacity-50"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex-shrink-0 disabled:opacity-50"
             >
-              <Navigation className="w-3.5 h-3.5" />
+              <Navigation className="w-4 h-4" aria-hidden="true" />
               Gunakan Lokasi Saya
             </button>
 
@@ -544,14 +547,14 @@ export default function CostRadarFoodPanel({
                 value={manualQuery}
                 onChange={(e) => setManualQuery(e.target.value)}
                 placeholder={geoDenied ? 'Ketik kota/area Anda (mis. Depok / Bandung)...' : 'Atau cari lokasi manual (mis. Sleman)...'}
-                className="flex-1 min-w-0 px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl"
+                className="flex-1 min-w-0 min-h-[44px] px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl"
               />
               <button
                 type="submit"
                 disabled={loadingPlaces}
-                className="px-3.5 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1 flex-shrink-0"
+                className="min-h-[44px] px-4 py-2 bg-gray-900 hover:bg-gray-800 text-white text-xs font-semibold rounded-xl flex items-center gap-1 flex-shrink-0"
               >
-                <Search className="w-3.5 h-3.5" /> Cari
+                <Search className="w-3.5 h-3.5" aria-hidden="true" /> Cari
               </button>
             </form>
           </div>

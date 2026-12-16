@@ -15,11 +15,141 @@ import {
   Camera,
   Loader2,
   Check,
+  ThumbsUp,
+  Pencil,
 } from 'lucide-react';
 import { formatRupiah } from '@/lib/finance/format';
 import { parseReceiptText } from '@/lib/finance/receipt-ocr';
 import { answerFinancialLiteracyQuestion } from '@/lib/finance/literacy';
+import { parseTelegramTransaction } from '@/lib/telegram/parser';
+import {
+  findBestLearnedMatch,
+  findRelevantKnowledge,
+  matchLearnedCategory,
+  normalizeText,
+  parseTeachingInstruction,
+  tokenizeIndonesian,
+  type AiActionDirective,
+  type LearnedCategoryRule,
+  type LearnedQA,
+} from '@/lib/ai/selfLearning';
 import type { AppCategory } from '@/types/database';
+
+const AI_MEMORY_STORAGE_KEY = 'sakukita.ai.learned.v1';
+
+interface StoredAiMemory {
+  qas: LearnedQA[];
+  categories: LearnedCategoryRule[];
+}
+
+function loadLocalAiMemory(): StoredAiMemory {
+  if (typeof window === 'undefined') return { qas: [], categories: [] };
+  try {
+    const raw = localStorage.getItem(AI_MEMORY_STORAGE_KEY);
+    if (!raw) return { qas: [], categories: [] };
+    const parsed = JSON.parse(raw) as Partial<StoredAiMemory>;
+    return {
+      qas: Array.isArray(parsed.qas) ? parsed.qas : [],
+      categories: Array.isArray(parsed.categories) ? parsed.categories : [],
+    };
+  } catch {
+    return { qas: [], categories: [] };
+  }
+}
+
+function saveLocalAiMemory(mem: StoredAiMemory) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(
+      AI_MEMORY_STORAGE_KEY,
+      JSON.stringify({
+        qas: mem.qas.slice(0, 80),
+        categories: mem.categories.slice(0, 80),
+      })
+    );
+  } catch {
+    // ignore quota errors
+  }
+}
+
+function buildLearnedQAEntry(
+  query: string,
+  reply: string,
+  mode: AppCategory,
+  source: 'gemini' | 'user_taught',
+  id?: string
+): LearnedQA {
+  const cleanQ = query.trim();
+  const norm = normalizeText(cleanQ);
+  return {
+    id: id ?? `local_${mode}_${norm.slice(0, 40).replace(/\s+/g, '_')}`,
+    sampleQuery: cleanQ,
+    normalizedQuery: norm,
+    tokens: tokenizeIndonesian(cleanQ),
+    reply: reply.trim(),
+    mode,
+    source,
+    hitCount: 1,
+    positiveVotes: source === 'user_taught' ? 1 : 0,
+    negativeVotes: 0,
+    updatedAt: Date.now(),
+  };
+}
+
+function saveTransactionToStorage(
+  activeCat: AppCategory,
+  type: 'in' | 'out',
+  name: string,
+  amount: number,
+  categoryId: string
+) {
+  const storageKey = `dompetku.v1.${activeCat}`;
+  const raw = localStorage.getItem(storageKey);
+  const data = raw
+    ? JSON.parse(raw)
+    : { S: { name: 'Pengguna', warn: 75, theme: 'auto', alok: 0 }, tx: [], targets: [], b: {} };
+
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+  const newTx = {
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    type,
+    n: name.trim(),
+    c: categoryId,
+    a: amount,
+    d: todayKey,
+    ts: Date.now(),
+  };
+  data.tx = Array.isArray(data.tx) ? [...data.tx, newTx] : [newTx];
+  localStorage.setItem(storageKey, JSON.stringify(data));
+  window.dispatchEvent(new Event('sakukita-data-updated'));
+}
+
+function createMessageId(): string {
+  return `${Date.now()}-${Math.random()}`;
+}
+
+function mergeCategoryRule(
+  prev: LearnedCategoryRule[],
+  keyword: string,
+  categoryId: string,
+  type: 'in' | 'out',
+  mode: AppCategory
+): LearnedCategoryRule[] {
+  const existing = prev.find(
+    (r) => r.keyword === keyword && r.mode === mode && r.type === type
+  );
+  const nowTs = Date.now();
+  const nextRule: LearnedCategoryRule = existing
+    ? { ...existing, categoryId, count: existing.count + 1, updatedAt: nowTs }
+    : { keyword, categoryId, type, mode, count: 1, updatedAt: nowTs };
+  return [
+    nextRule,
+    ...prev.filter((r) => !(r.keyword === keyword && r.mode === mode && r.type === type)),
+  ].slice(0, 80);
+}
 
 interface ChatMessage {
   id: string;
@@ -27,6 +157,9 @@ interface ChatMessage {
   text: string;
   imageUrl?: string;
   time: string;
+  queryForFeedback?: string;
+  learnedId?: string;
+  learnedBadge?: 'auto' | 'memory' | 'taught';
 }
 
 interface PendingReceipt {
@@ -142,13 +275,19 @@ export default function AiChatWidget() {
   const [isListening, setIsListening] = useState(false);
   const [voiceReply, setVoiceReply] = useState(false);
   const [ocrStatus, setOcrStatus] = useState<string | null>(null);
+  const [isThinking, setIsThinking] = useState(false);
   const [pendingReceipt, setPendingReceipt] = useState<PendingReceipt | null>(null);
+  const [learnedQAs, setLearnedQAs] = useState<LearnedQA[]>([]);
+  const [learnedCategories, setLearnedCategories] = useState<LearnedCategoryRule[]>([]);
+  const [votedMsgIds, setVotedMsgIds] = useState<Record<string, 'up' | 'down'>>({});
+  const [teachingForMsgId, setTeachingForMsgId] = useState<string | null>(null);
+  const [teachingAnswer, setTeachingAnswer] = useState('');
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'assistant',
-      text: 'Halo! Saya Asisten AI sakuKOEH. Saya bisa mencatat transaksi otomatis via teks, suara, atau foto struk pembayaran (klik ikon kamera).',
+      text: 'Halo! Saya Asisten AI sakuKOEH. Saya bisa belajar dari permintaan baru Anda, mencatat transaksi otomatis via teks/suara/foto struk, dan membantu urusan keuangan.',
       time: getTimeStr(),
     },
   ]);
@@ -157,11 +296,47 @@ export default function AiChatWidget() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
 
+  // Muat memori lokal & sinkronkan basis pengetahuan dari server saat widget dibuka
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const localMem = loadLocalAiMemory();
+      setLearnedQAs(localMem.qas);
+      setLearnedCategories(localMem.categories);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    let cancelled = false;
+    fetch('/api/ai/learn')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { entries?: LearnedQA[] } | null) => {
+        if (cancelled || !json?.entries || !Array.isArray(json.entries)) return;
+        setLearnedQAs((prev) => {
+          const map = new Map<string, LearnedQA>();
+          for (const item of json.entries!) map.set(item.id, item);
+          for (const item of prev) {
+            if (!map.has(item.id)) map.set(item.id, item);
+          }
+          const merged = Array.from(map.values()).slice(0, 80);
+          saveLocalAiMemory({ qas: merged, categories: loadLocalAiMemory().categories });
+          return merged;
+        });
+      })
+      .catch(() => {
+        // ignore network errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen]);
+
   useEffect(() => {
     if (listRef.current) {
       listRef.current.scrollTop = listRef.current.scrollHeight;
     }
-  }, [messages, isOpen, pendingReceipt, ocrStatus]);
+  }, [messages, isOpen, pendingReceipt, ocrStatus, isThinking, teachingForMsgId]);
 
   const speakText = (text: string) => {
     if (!voiceReply || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -176,43 +351,50 @@ export default function AiChatWidget() {
     }
   };
 
-  const pushMessage = (role: 'user' | 'assistant', text: string, imageUrl?: string) => {
+  const pushMessage = (
+    role: 'user' | 'assistant',
+    text: string,
+    extra?: Partial<Omit<ChatMessage, 'id' | 'role' | 'text' | 'time'>>
+  ) => {
     setMessages((prev) => [
       ...prev,
-      { id: `${Date.now()}-${Math.random()}`, role, text, imageUrl, time: getTimeStr() },
+      { id: createMessageId(), role, text, time: getTimeStr(), ...extra },
     ]);
     if (role === 'assistant') speakText(text);
   };
 
-  const saveTransactionToStorage = (
-    activeCat: AppCategory,
-    type: 'in' | 'out',
-    name: string,
-    amount: number,
-    categoryId: string
+  const rememberQA = (
+    query: string,
+    reply: string,
+    mode: AppCategory,
+    source: 'gemini' | 'user_taught',
+    id?: string
   ) => {
-    const storageKey = `dompetku.v1.${activeCat}`;
-    const raw = localStorage.getItem(storageKey);
-    const data = raw
-      ? JSON.parse(raw)
-      : { S: { name: 'Pengguna', warn: 75, theme: 'auto', alok: 0 }, tx: [], targets: [], b: {} };
+    if (!query.trim() || !reply.trim()) return;
+    const entry = buildLearnedQAEntry(query, reply, mode, source, id);
+    setLearnedQAs((prev) => {
+      const next = [
+        entry,
+        ...prev.filter((p) => p.id !== entry.id && p.normalizedQuery !== entry.normalizedQuery),
+      ].slice(0, 80);
+      saveLocalAiMemory({ qas: next, categories: learnedCategories });
+      return next;
+    });
+  };
 
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-
-    const newTx = {
-      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-      type,
-      n: name.trim(),
-      c: categoryId,
-      a: amount,
-      d: todayKey,
-      ts: Date.now(),
-    };
-    data.tx = Array.isArray(data.tx) ? [...data.tx, newTx] : [newTx];
-    localStorage.setItem(storageKey, JSON.stringify(data));
-    window.dispatchEvent(new Event('sakukita-data-updated'));
+  const learnCategoryPreference = (
+    keywordRaw: string,
+    categoryId: string,
+    type: 'in' | 'out',
+    mode: AppCategory
+  ) => {
+    const keyword = normalizeText(keywordRaw);
+    if (keyword.length < 2 || !categoryId) return;
+    setLearnedCategories((prev) => {
+      const next = mergeCategoryRule(prev, keyword, categoryId, type, mode);
+      saveLocalAiMemory({ qas: learnedQAs, categories: next });
+      return next;
+    });
   };
 
   const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -221,7 +403,7 @@ export default function AiChatWidget() {
     if (!file) return;
 
     const imageUrl = URL.createObjectURL(file);
-    pushMessage('user', '📷 Memindai foto struk / bukti pembayaran...', imageUrl);
+    pushMessage('user', '📷 Memindai foto struk / bukti pembayaran...', { imageUrl });
     setPendingReceipt(null);
     setOcrStatus('Memuat pemindai struk...');
 
@@ -251,12 +433,17 @@ export default function AiChatWidget() {
 
     setOcrStatus(null);
     const cats = getDefaultCategoriesForMode(activeCat, type);
+    const learnedCatId = matchLearnedCategory(merchant, learnedCategories, activeCat, type);
+    const initialCatId =
+      learnedCatId && cats.some((c) => c.id === learnedCatId)
+        ? learnedCatId
+        : (cats[0]?.id ?? 'makan');
     setPendingReceipt({
       imageUrl,
       merchant,
       amount: amount > 0 ? String(amount) : '',
       type,
-      categoryId: cats[0]?.id ?? 'makan',
+      categoryId: initialCatId,
     });
 
     if (amount > 0) {
@@ -287,47 +474,105 @@ export default function AiChatWidget() {
       pendingReceipt.categoryId
     );
     const label = pendingReceipt.merchant.trim();
+    learnCategoryPreference(label, pendingReceipt.categoryId, pendingReceipt.type, activeCat);
     setPendingReceipt(null);
     pushMessage(
       'assistant',
-      `Tersimpan! ${pendingReceipt.type === 'in' ? 'Pemasukan' : 'Pengeluaran'} "${label}" sebesar ${formatRupiah(amt)} telah ditambahkan ke mode ${activeCat.toUpperCase()}.`
+      `Tersimpan! ${pendingReceipt.type === 'in' ? 'Pemasukan' : 'Pengeluaran'} "${label}" sebesar ${formatRupiah(amt)} telah ditambahkan ke mode ${activeCat.toUpperCase()}. AI juga mengingat kategori untuk "${label}".`
     );
   };
 
-  const executeWorkflow = (rawText: string): string => {
+  const applyAiAction = (action: AiActionDirective | null, activeCat: AppCategory) => {
+    if (!action) return;
+    if (action.type === 'navigate') {
+      router.push(action.path);
+    } else if (action.type === 'switch_mode') {
+      localStorage.setItem('sakukita.active_category', action.mode);
+      router.push(`/dashboard/${action.mode}`);
+    } else if (action.type === 'record_tx') {
+      const cats = getDefaultCategoriesForMode(activeCat, action.txType);
+      const learnedCat = matchLearnedCategory(action.name, learnedCategories, activeCat, action.txType);
+      const catId = learnedCat || action.categoryId || cats[0]?.id || 'makan';
+      saveTransactionToStorage(activeCat, action.txType, action.name, action.amount, catId);
+      learnCategoryPreference(action.name, catId, action.txType, activeCat);
+    } else if (action.type === 'open_scanner') {
+      fileInputRef.current?.click();
+    }
+  };
+
+  const executeLocalWorkflow = (
+    rawText: string
+  ): { text: string; matched: boolean; badge?: 'memory' | 'taught' } => {
     const text = rawText.trim();
     const lower = text.toLowerCase();
     const activeCat = getActiveCategoryFromContext(pathname);
     const storageKey = `dompetku.v1.${activeCat}`;
 
-    // 1. Alur kerja: Catat transaksi otomatis
-    const amountMatch = lower.match(/(\d[\d.,]*)/);
-    if ((lower.includes('catat') || lower.includes('tambah') || lower.includes('pemasukan') || lower.includes('pengeluaran')) && amountMatch) {
-      const numeric = Number(amountMatch[1].replace(/[.,]/g, ''));
-      if (numeric > 0) {
-        const isIncome =
-          lower.includes('pemasukan') ||
-          lower.includes('masuk') ||
-          lower.includes('gaji') ||
-          lower.includes('kiriman') ||
-          lower.includes('jual');
-        const cleanedTitle =
-          text
-            .replace(/catat|tambah|pemasukan|pengeluaran/gi, '')
-            .replace(amountMatch[1], '')
-            .replace(/rp|ribu|rb/gi, '')
-            .trim() || (isIncome ? 'Pemasukan via AI' : 'Pengeluaran via AI');
-
-        const multiplier = /\b(rb|ribu)\b/i.test(text) ? 1000 : 1;
-        const finalAmount = numeric * multiplier;
-        const defaultCatId = getDefaultCategoriesForMode(activeCat, isIncome ? 'in' : 'out')[0]?.id ?? 'makan';
-
-        try {
-          saveTransactionToStorage(activeCat, isIncome ? 'in' : 'out', cleanedTitle, finalAmount, defaultCatId);
-          return `Berhasil mencatat ${isIncome ? 'pemasukan' : 'pengeluaran'} "${cleanedTitle}" sebesar ${formatRupiah(finalAmount)} ke mode ${activeCat.toUpperCase()}. Dashboard sudah diperbarui otomatis!`;
-        } catch {
-          return 'Maaf, gagal menyimpan transaksi ke penyimpanan lokal.';
+    // 0. Perintah mengajari AI aturan / kategori baru secara langsung
+    const taught = parseTeachingInstruction(text);
+    if (taught) {
+      if (taught.kind === 'category') {
+        const outCats = getDefaultCategoriesForMode(activeCat, 'out');
+        const inCats = getDefaultCategoriesForMode(activeCat, 'in');
+        const allCats = [
+          ...outCats.map((c) => ({ ...c, txType: 'out' as const })),
+          ...inCats.map((c) => ({ ...c, txType: 'in' as const })),
+        ];
+        const foundCat = allCats.find(
+          (c) =>
+            normalizeText(c.n).includes(taught.categoryHint) ||
+            taught.categoryHint.includes(normalizeText(c.n)) ||
+            normalizeText(c.id).includes(taught.categoryHint)
+        );
+        if (foundCat) {
+          learnCategoryPreference(taught.keyword, foundCat.id, foundCat.txType, activeCat);
+          return {
+            text: `Siap, saya sudah belajar! Mulai sekarang transaksi yang mengandung "${taught.keyword}" otomatis masuk ke kategori ${foundCat.ic} ${foundCat.n} (mode ${activeCat.toUpperCase()}).`,
+            matched: true,
+            badge: 'taught',
+          };
         }
+      } else {
+        rememberQA(taught.trigger, taught.answer, activeCat, 'user_taught');
+        fetch('/api/ai/learn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'teach',
+            query: taught.trigger,
+            reply: taught.answer,
+            mode: activeCat,
+          }),
+        }).catch(() => {});
+        return {
+          text: `Siap, saya sudah mempelajari aturan baru! Jika ada permintaan tentang "${taught.trigger}", saya akan menanggapinya sesuai arahan Anda.`,
+          matched: true,
+          badge: 'taught',
+        };
+      }
+    }
+
+    // 1. Alur kerja: Catat transaksi otomatis (mendukung bahasa sehari-hari via parser Telegram + kategori belajar)
+    const txOutcome = parseTelegramTransaction(text, activeCat);
+    if (txOutcome.status === 'ok') {
+      const txType: 'in' | 'out' = txOutcome.type === 'income' ? 'in' : 'out';
+      const learnedCat = matchLearnedCategory(txOutcome.description, learnedCategories, activeCat, txType);
+      const cats = getDefaultCategoriesForMode(activeCat, txType);
+      const resolvedCatId =
+        learnedCat ||
+        (cats.some((c) => c.id === txOutcome.categoryId) ? txOutcome.categoryId : cats[0]?.id) ||
+        'makan';
+      const resolvedLabel = cats.find((c) => c.id === resolvedCatId)?.n ?? txOutcome.categoryLabel;
+
+      try {
+        saveTransactionToStorage(activeCat, txType, txOutcome.description, txOutcome.amount, resolvedCatId);
+        learnCategoryPreference(txOutcome.description, resolvedCatId, txType, activeCat);
+        return {
+          text: `Berhasil mencatat ${txType === 'in' ? 'pemasukan' : 'pengeluaran'} "${txOutcome.description}" sebesar ${formatRupiah(txOutcome.amount)} (kategori: ${resolvedLabel}) ke mode ${activeCat.toUpperCase()}.`,
+          matched: true,
+        };
+      } catch {
+        return { text: 'Maaf, gagal menyimpan transaksi ke penyimpanan lokal.', matched: true };
       }
     }
 
@@ -336,17 +581,17 @@ export default function AiChatWidget() {
       if (lower.includes('umkm')) {
         localStorage.setItem('sakukita.active_category', 'umkm');
         router.push('/dashboard/umkm');
-        return 'Siap! Mengarahkan Anda ke Dashboard Mode UMKM.';
+        return { text: 'Siap! Mengarahkan Anda ke Dashboard Mode UMKM.', matched: true };
       }
       if (lower.includes('pelajar') || lower.includes('mahasiswa')) {
         localStorage.setItem('sakukita.active_category', 'pelajar');
         router.push('/dashboard/pelajar');
-        return 'Siap! Mengarahkan Anda ke Dashboard Mode Pelajar.';
+        return { text: 'Siap! Mengarahkan Anda ke Dashboard Mode Pelajar.', matched: true };
       }
       if (lower.includes('keluarga') || lower.includes('rumah tangga')) {
         localStorage.setItem('sakukita.active_category', 'keluarga');
         router.push('/dashboard/keluarga');
-        return 'Siap! Mengarahkan Anda ke Dashboard Mode Rumah Tangga.';
+        return { text: 'Siap! Mengarahkan Anda ke Dashboard Mode Rumah Tangga.', matched: true };
       }
     }
 
@@ -360,16 +605,32 @@ export default function AiChatWidget() {
         const totalIn = alok + txs.filter((t) => t.type === 'in').reduce((s, t) => s + t.a, 0);
         const totalOut = txs.filter((t) => t.type !== 'in').reduce((s, t) => s + t.a, 0);
         const sisa = totalIn - totalOut;
-        return `Ringkasan Mode ${activeCat.toUpperCase()}: Total Dana ${formatRupiah(totalIn)}, Pengeluaran ${formatRupiah(totalOut)}, Sisa Saldo ${formatRupiah(sisa)} (${txs.length} transaksi tercatat).`;
+        return {
+          text: `Ringkasan Mode ${activeCat.toUpperCase()}: Total Dana ${formatRupiah(totalIn)}, Pengeluaran ${formatRupiah(totalOut)}, Sisa Saldo ${formatRupiah(sisa)} (${txs.length} transaksi tercatat).`,
+          matched: true,
+        };
       } catch {
-        return 'Belum ada data transaksi tersimpan di mode ini.';
+        return { text: 'Belum ada data transaksi tersimpan di mode ini.', matched: true };
       }
     }
 
     // 4. Financial Literacy & AI Financial Education Assistant
     if (lower.includes('literasi') || lower.includes('belajar keuangan')) {
       router.push('/literasi');
-      return 'Membuka Financial Literacy Center (/literasi) untuk materi belajar, kuis, dan progress Anda!';
+      return {
+        text: 'Membuka Financial Literacy Center (/literasi) untuk materi belajar, kuis, dan progress Anda!',
+        matched: true,
+      };
+    }
+
+    // 5. Cek memori lokal yang sudah pernah dipelajari AI dari pertanyaan sebelumnya
+    const learnedMatch = findBestLearnedMatch(text, learnedQAs, activeCat, 0.56);
+    if (learnedMatch) {
+      return {
+        text: learnedMatch.entry.reply,
+        matched: true,
+        badge: learnedMatch.entry.source === 'user_taught' ? 'taught' : 'memory',
+      };
     }
 
     if (
@@ -389,39 +650,81 @@ export default function AiChatWidget() {
       lower.includes('jelaskan')
     ) {
       const edu = answerFinancialLiteracyQuestion(text, activeCat);
-      return `${edu.answer}\n\n📘 Materi terkait: ${edu.recommendedModuleTitle || 'Financial Literacy Center'} (/literasi)\nSumber: ${edu.sources.join(', ')}`;
+      return {
+        text: `${edu.answer}\n\n📘 Materi terkait: ${edu.recommendedModuleTitle || 'Financial Literacy Center'} (/literasi)\nSumber: ${edu.sources.join(', ')}`,
+        matched: true,
+      };
     }
 
-    // 5. Layanan Pelanggan (Customer Service FAQ)
+    // 6. Layanan Pelanggan (Customer Service FAQ)
     if (lower.includes('fitur') || lower.includes('bantuan') || lower.includes('cs') || lower.includes('cara')) {
-      return 'sakuKOEH memiliki 3 mode (UMKM, Pelajar, Rumah Tangga) dan Financial Literacy Center (/literasi). Anda juga bisa menekan ikon kamera 📷 untuk mencatat transaksi otomatis dari foto struk!';
+      return {
+        text: 'sakuKOEH memiliki 3 mode (UMKM, Pelajar, Rumah Tangga) dan Financial Literacy Center (/literasi). Anda juga bisa menekan ikon kamera 📷 untuk scan struk, atau ajari saya aturan baru dengan mengetik "ajari: <pertanyaan> => <jawaban>"!',
+        matched: true,
+      };
     }
 
     if (lower.includes('daftar') || lower.includes('akun')) {
-      return 'Untuk mendaftar, klik "Daftar Gratis" di halaman utama (/daftar), lalu pilih kategori UMKM, Pelajar, atau Rumah Tangga untuk langsung masuk ke dashboard Anda.';
+      return {
+        text: 'Untuk mendaftar, klik "Daftar Gratis" di halaman utama (/daftar), lalu pilih kategori UMKM, Pelajar, atau Rumah Tangga untuk langsung masuk ke dashboard Anda.',
+        matched: true,
+      };
     }
 
-    return `Pesan diterima untuk mode ${activeCat.toUpperCase()}. Coba:\n• Klik ikon 📷 untuk scan foto struk\n• "Catat makan siang 25000"\n• "Jelaskan metode 50/30/20"\n• "Apa itu dana darurat?"\n• "Ringkasan saldo"`;
+    return {
+      text: `Saya belum mengenali permintaan baru ini. Anda bisa langsung klik "✏️ Ajari AI" di bawah pesan ini supaya ke depannya saya otomatis paham dan bisa menjawab permintaan seperti "${text}".`,
+      matched: false,
+    };
   };
 
   const handleSend = async (customText?: string) => {
     const content = (customText ?? input).trim();
     if (!content) return;
+    const historySnapshot = messages
+      .filter((m) => m.id !== 'welcome')
+      .slice(-6)
+      .map((m) => ({ role: m.role, text: m.text }));
+
     pushMessage('user', content);
     if (!customText) setInput('');
 
+    const activeCat = getActiveCategoryFromContext(pathname);
     const lower = content.toLowerCase();
-    const isLocalCommand =
-      /\b(catat|tambah|pindah|buka mode|ke mode|ringkas|saldo|laporan|cek uang|literasi|belajar keuangan)\b/.test(lower);
 
-    if (isLocalCommand) {
+    // Perintah langsung (ajari, catat transaksi natural, pindah mode, ringkas saldo, literasi)
+    const isTeachingCmd = parseTeachingInstruction(content) !== null;
+    const txOutcome = parseTelegramTransaction(content, activeCat);
+    const isDirectTx = txOutcome.status === 'ok';
+    const isNavCmd =
+      /\b(pindah|buka mode|ke mode|ringkas|saldo|laporan|cek uang|literasi|belajar keuangan)\b/.test(lower);
+
+    if (isTeachingCmd || isDirectTx || isNavCmd) {
+      const localRes = executeLocalWorkflow(content);
       setTimeout(() => {
-        pushMessage('assistant', executeWorkflow(content));
-      }, 200);
+        pushMessage('assistant', localRes.text, {
+          queryForFeedback: content,
+          learnedBadge: localRes.badge,
+        });
+      }, 150);
       return;
     }
 
-    const activeCat = getActiveCategoryFromContext(pathname);
+    // Cek aturan yang sudah diajari user secara langsung (prioritas tinggi)
+    const directTaught = findBestLearnedMatch(
+      content,
+      learnedQAs.filter((k) => k.source === 'user_taught'),
+      activeCat,
+      0.78
+    );
+    if (directTaught) {
+      pushMessage('assistant', directTaught.entry.reply, {
+        queryForFeedback: content,
+        learnedId: directTaught.entry.id,
+        learnedBadge: 'taught',
+      });
+      return;
+    }
+
     let summary: { totalIn: number; totalOut: number; balance: number; txCount: number } | undefined;
     try {
       const raw = localStorage.getItem(`dompetku.v1.${activeCat}`);
@@ -434,7 +737,12 @@ export default function AiChatWidget() {
       // ignore
     }
 
+    setIsThinking(true);
     try {
+      const learnedHints = findRelevantKnowledge(content, learnedQAs, activeCat, 3).map((k) => ({
+        query: k.sampleQuery,
+        reply: k.reply,
+      }));
       const res = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -442,18 +750,101 @@ export default function AiChatWidget() {
           message: content,
           activeMode: activeCat,
           financialSummary: summary,
+          history: historySnapshot,
+          learnedHints,
         }),
       });
-      const json = (await res.json()) as { reply?: string; fallback?: boolean };
+      const json = (await res.json()) as {
+        reply?: string;
+        fallback?: boolean;
+        action?: AiActionDirective | null;
+        learnedNew?: boolean;
+        learnedId?: string;
+        fromLearnedMemory?: boolean;
+      };
       if (res.ok && !json.fallback && json.reply) {
-        pushMessage('assistant', json.reply);
+        if (json.action) {
+          applyAiAction(json.action, activeCat);
+        }
+        if (json.learnedNew) {
+          rememberQA(content, json.reply, activeCat, 'gemini', json.learnedId);
+        }
+        pushMessage('assistant', json.reply, {
+          queryForFeedback: content,
+          learnedId: json.learnedId,
+          learnedBadge: json.learnedNew ? 'auto' : json.fromLearnedMemory ? 'memory' : undefined,
+        });
         return;
       }
     } catch {
-      // fallback ke engine lokal
+      // fallback ke engine lokal & memori yang sudah dipelajari
+    } finally {
+      setIsThinking(false);
     }
 
-    pushMessage('assistant', executeWorkflow(content));
+    const fallbackRes = executeLocalWorkflow(content);
+    if (!fallbackRes.matched) {
+      fetch('/api/ai/learn', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'unanswered', query: content, mode: activeCat }),
+      }).catch(() => {});
+    }
+    pushMessage('assistant', fallbackRes.text, {
+      queryForFeedback: content,
+      learnedBadge: fallbackRes.badge,
+    });
+  };
+
+  const handleVoteHelpful = (msg: ChatMessage) => {
+    if (!msg.queryForFeedback || votedMsgIds[msg.id]) return;
+    const activeCat = getActiveCategoryFromContext(pathname);
+    setVotedMsgIds((prev) => ({ ...prev, [msg.id]: 'up' }));
+    rememberQA(msg.queryForFeedback, msg.text, activeCat, 'gemini', msg.learnedId);
+    fetch('/api/ai/learn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'feedback',
+        id: msg.learnedId,
+        query: msg.queryForFeedback,
+        reply: msg.text,
+        vote: 'up',
+        mode: activeCat,
+      }),
+    }).catch(() => {});
+  };
+
+  const handleSaveTeaching = (e: React.FormEvent, msg: ChatMessage) => {
+    e.preventDefault();
+    const answer = teachingAnswer.trim();
+    const trigger = msg.queryForFeedback?.trim();
+    if (!answer || !trigger) return;
+
+    const activeCat = getActiveCategoryFromContext(pathname);
+    rememberQA(trigger, answer, activeCat, 'user_taught', msg.learnedId);
+    setVotedMsgIds((prev) => ({ ...prev, [msg.id]: 'down' }));
+    setTeachingForMsgId(null);
+    setTeachingAnswer('');
+
+    fetch('/api/ai/learn', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'feedback',
+        id: msg.learnedId,
+        query: trigger,
+        vote: 'down',
+        correction: answer,
+        mode: activeCat,
+      }),
+    }).catch(() => {});
+
+    pushMessage(
+      'assistant',
+      `Terima kasih! Saya sudah belajar dari koreksi Anda untuk permintaan "${trigger}" dan menyimpannya ke memori AI.`,
+      { learnedBadge: 'taught' }
+    );
   };
 
   const toggleVoice = () => {
@@ -500,7 +891,7 @@ export default function AiChatWidget() {
     : [];
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div className="fixed bottom-20 right-4 md:bottom-5 md:right-5 z-40 flex flex-col items-end gap-3">
       {/* Hidden File Input for Camera / Receipt Photo */}
       <input
         ref={fileInputRef}
@@ -522,7 +913,11 @@ export default function AiChatWidget() {
               </div>
               <div>
                 <h3 className="text-sm font-bold leading-tight">Asisten AI sakuKOEH</h3>
-                <p className="text-[11px] text-emerald-300">CS • Voice • Scan Struk Foto</p>
+                <p className="text-[11px] text-emerald-300">
+                  {learnedQAs.length + learnedCategories.length > 0
+                    ? `CS • Voice • Scan • 🧠 ${learnedQAs.length + learnedCategories.length} pola dipelajari`
+                    : 'CS • Voice • Scan Struk Foto'}
+                </p>
               </div>
             </div>
             <div className="flex items-center gap-1">
@@ -590,9 +985,91 @@ export default function AiChatWidget() {
                   )}
                   {m.text}
                 </div>
-                <span className="text-[10px] text-gray-400 mt-1 px-1">{m.time}</span>
+                <div className="flex flex-wrap items-center gap-2 mt-1 px-1">
+                  <span className="text-[10px] text-gray-400">{m.time}</span>
+                  {m.role === 'assistant' && m.learnedBadge === 'auto' && (
+                    <span className="text-[10px] font-medium text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">
+                      ✨ Dipelajari otomatis
+                    </span>
+                  )}
+                  {m.role === 'assistant' && m.learnedBadge === 'memory' && (
+                    <span className="text-[10px] font-medium text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">
+                      🧠 Dari memori belajar
+                    </span>
+                  )}
+                  {m.role === 'assistant' && m.learnedBadge === 'taught' && (
+                    <span className="text-[10px] font-medium text-purple-700 bg-purple-50 px-1.5 py-0.5 rounded">
+                      ✅ Dipelajari dari Anda
+                    </span>
+                  )}
+                  {m.role === 'assistant' && m.id !== 'welcome' && m.queryForFeedback && (
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleVoteHelpful(m)}
+                        disabled={Boolean(votedMsgIds[m.id])}
+                        title="Jawaban membantu — perkuat pembelajaran AI"
+                        className={`inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                          votedMsgIds[m.id] === 'up'
+                            ? 'bg-emerald-100 border-emerald-300 text-emerald-700 font-semibold'
+                            : 'bg-white border-gray-200 text-gray-500 hover:text-emerald-700 hover:border-emerald-300'
+                        }`}
+                      >
+                        <ThumbsUp className="w-2.5 h-2.5" />
+                        <span>{votedMsgIds[m.id] === 'up' ? 'Membantu' : 'Bagus'}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTeachingForMsgId(teachingForMsgId === m.id ? null : m.id);
+                          setTeachingAnswer('');
+                        }}
+                        title="Ajari AI jawaban yang benar untuk permintaan ini"
+                        className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded border bg-white border-gray-200 text-gray-500 hover:text-amber-700 hover:border-amber-300 transition-colors"
+                      >
+                        <Pencil className="w-2.5 h-2.5" />
+                        <span>Ajari AI</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {teachingForMsgId === m.id && (
+                  <form
+                    onSubmit={(e) => handleSaveTeaching(e, m)}
+                    className="mt-1.5 w-full max-w-[90%] bg-amber-50 border border-amber-200 rounded-xl p-2 space-y-1.5 text-[11px]"
+                  >
+                    <p className="font-semibold text-amber-900">
+                      Ajari AI jawaban untuk: &ldquo;{m.queryForFeedback}&rdquo;
+                    </p>
+                    <div className="flex gap-1.5">
+                      <input
+                        type="text"
+                        value={teachingAnswer}
+                        onChange={(e) => setTeachingAnswer(e.target.value)}
+                        placeholder="Ketik jawaban/arahan yang benar..."
+                        className="flex-1 min-w-0 px-2 py-1 bg-white text-gray-900 border border-amber-300 rounded-lg text-[11px]"
+                        required
+                      />
+                      <button
+                        type="submit"
+                        className="px-2.5 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg"
+                      >
+                        Simpan
+                      </button>
+                    </div>
+                  </form>
+                )}
               </div>
             ))}
+
+            {/* AI Thinking Indicator */}
+            {isThinking && (
+              <div className="flex items-center gap-2 text-xs text-gray-600 bg-gray-100 rounded-xl px-3 py-2 w-fit">
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                <span>Memproses & mempelajari permintaan...</span>
+              </div>
+            )}
 
             {/* OCR Progress Indicator */}
             {ocrStatus && (
@@ -725,7 +1202,7 @@ export default function AiChatWidget() {
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-label="Buka Asisten AI sakuKOEH"
-        className="group flex items-center gap-2.5 bg-gray-900 hover:bg-emerald-600 text-white px-4 py-3 rounded-full shadow-lg transition-all"
+        className="min-h-[44px] group flex items-center gap-2.5 bg-gray-900 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-full shadow-lg transition-all"
       >
         <span className="relative flex items-center justify-center">
           {isOpen ? <X className="w-5 h-5" /> : <MessageSquare className="w-5 h-5" />}

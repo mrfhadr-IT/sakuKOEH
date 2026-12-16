@@ -70,6 +70,52 @@ function getStorageKey(category: AppCategory) {
   return `dompetku.v1.${category}`;
 }
 
+/**
+ * Migrasi aman kategori lama mode Pelajar agar data transaksi & budget lama tetap utuh:
+ * - Memperbarui label "Transport" ("KRL & Ojol") menjadi "Transportasi"
+ * - Memisahkan "Kos" sebagai kategori tersendiri dari "Belanja" ("Skincare & Kos")
+ */
+function migrateStoredCategories(storedCats: Category[], category: AppCategory): Category[] {
+  if (category !== 'pelajar') return storedCats;
+
+  const updated = storedCats.map((cat) => {
+    if (cat.id === 'transport' && (cat.n === 'Transport' || cat.s === 'KRL & Ojol')) {
+      return {
+        ...cat,
+        n: 'Transportasi',
+        s: cat.s === 'KRL & Ojol' ? 'Perjalanan harian & ojek' : cat.s,
+      };
+    }
+    if (cat.id === 'belanja' && cat.s === 'Skincare & Kos') {
+      return {
+        ...cat,
+        s: 'Kebutuhan & perlengkapan pribadi',
+      };
+    }
+    if (cat.id === 'makan' && cat.s === 'Kantin & Kost') {
+      return {
+        ...cat,
+        s: 'Warteg, kantin & lauk harian',
+      };
+    }
+    return cat;
+  });
+
+  if (!updated.some((c) => c.id === 'kos')) {
+    const defaultKos = DEFAULT_EXPENSE_CATEGORIES.pelajar.find((c) => c.id === 'kos');
+    if (defaultKos) {
+      const belanjaIdx = updated.findIndex((c) => c.id === 'belanja');
+      if (belanjaIdx >= 0) {
+        updated.splice(belanjaIdx, 0, defaultKos);
+      } else {
+        updated.push(defaultKos);
+      }
+    }
+  }
+
+  return updated;
+}
+
 function mapFirestoreToLocalTx(remote: FbTransaction, category: AppCategory): Transaction | null {
   if (!remote.id || remote.type === 'transfer') return null;
   const txType: 'in' | 'out' = remote.type === 'income' ? 'in' : 'out';
@@ -116,18 +162,21 @@ export function useDompetku(category?: AppCategory) {
 
   // Tentukan kategori aktif jika tidak dikirim via props
   useEffect(() => {
-    if (category) {
-      setResolvedCategory(category);
-      return;
-    }
-    try {
-      const saved = localStorage.getItem('sakukita.active_category') as AppCategory | null;
-      if (saved === 'umkm' || saved === 'pelajar' || saved === 'keluarga') {
-        setResolvedCategory(saved);
+    const timer = setTimeout(() => {
+      if (category) {
+        setResolvedCategory(category);
+        return;
       }
-    } catch {
-      // ignore
-    }
+      try {
+        const saved = localStorage.getItem('sakukita.active_category') as AppCategory | null;
+        if (saved === 'umkm' || saved === 'pelajar' || saved === 'keluarga') {
+          setResolvedCategory(saved);
+        }
+      } catch {
+        // ignore
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, [category]);
 
   // Load dari localStorage saat kategori siap & saat ada update eksternal
@@ -151,7 +200,7 @@ export function useDompetku(category?: AppCategory) {
       setTx(Array.isArray(data.tx) ? data.tx : []);
       setTargets(Array.isArray(data.targets) ? data.targets : []);
       if (Array.isArray(data.cats) && data.cats.length > 0) {
-        setCats(data.cats);
+        setCats(migrateStoredCategories(data.cats, resolvedCategory));
       } else if (data.b) {
         setCats(defaultCats.map((c) => ({ ...c, b: Number(data.b[c.id]) ?? c.b })));
       } else {
@@ -170,10 +219,15 @@ export function useDompetku(category?: AppCategory) {
   }, [resolvedCategory]);
 
   useEffect(() => {
-    loadFromStorage();
+    const timer = setTimeout(() => {
+      loadFromStorage();
+    }, 0);
     const handler = () => loadFromStorage();
     window.addEventListener('sakukita-data-updated', handler);
-    return () => window.removeEventListener('sakukita-data-updated', handler);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('sakukita-data-updated', handler);
+    };
   }, [loadFromStorage]);
 
   // Realtime sync dari Firebase Firestore (termasuk transaksi dari Telegram Bot)
@@ -354,6 +408,7 @@ export function useDompetku(category?: AppCategory) {
 
   return {
     category: resolvedCategory,
+    hydrated,
     S,
     setS,
     cats,

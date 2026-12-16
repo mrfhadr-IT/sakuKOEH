@@ -76,11 +76,12 @@ export const DEFAULT_EXPENSE_CATEGORIES: Record<AppCategory, DefaultExpenseCateg
     { id: 'lain_umkm', n: 'Lain-lain Usaha', s: 'Biaya Tak Terduga', ic: '🧾', b: 0, c: '#64748b' },
   ],
   pelajar: [
-    { id: 'makan', n: 'Makan', s: 'Kantin & Kost', ic: '🍴', b: 0, c: '#c97a00' },
-    { id: 'jajan', n: 'Jajan & Kafe', s: 'Kopi & Cemilan', ic: '☕', b: 0, c: '#e09900' },
-    { id: 'kuliah', n: 'Kuliah', s: 'Fotokopi & Modul', ic: '📘', b: 0, c: '#4f7ba3' },
-    { id: 'transport', n: 'Transport', s: 'KRL & Ojol', ic: '🚆', b: 0, c: '#1fa982' },
-    { id: 'belanja', n: 'Belanja', s: 'Skincare & Kos', ic: '🛍', b: 0, c: '#5b7a99' },
+    { id: 'makan', n: 'Makan', s: 'Warteg, kantin & lauk harian', ic: '🍴', b: 0, c: '#059669' },
+    { id: 'jajan', n: 'Jajan & Kafe', s: 'Kopi, snack & minuman', ic: '☕', b: 0, c: '#d97706' },
+    { id: 'kuliah', n: 'Kuliah', s: 'Fotokopi, modul & alat tulis', ic: '📘', b: 0, c: '#0284c7' },
+    { id: 'transport', n: 'Transportasi', s: 'Perjalanan harian & ojek', ic: '🚆', b: 0, c: '#0d9488' },
+    { id: 'kos', n: 'Kos', s: 'Sewa kamar, listrik & internet', ic: '🏠', b: 0, c: '#047857' },
+    { id: 'belanja', n: 'Belanja', s: 'Kebutuhan & perlengkapan pribadi', ic: '🛍', b: 0, c: '#475569' },
   ],
   keluarga: [
     { id: 'dapur', n: 'Belanja Dapur', s: 'Sembako & Masak', ic: '🛒', b: 0, c: '#d97706' },
@@ -193,6 +194,9 @@ export function classifyTransactionCategory(
   }
   if (/kuliah|fotokopi|print|jilid|buku|modul|atk|pulpen|kampus|tugas|skripsi|ukt/.test(text)) {
     return findExp('kuliah');
+  }
+  if (/kos|kost|sewa kamar|indekos|kontrakan|wifi|internet|kuota|token|listrik|air|pdam/.test(text)) {
+    return findExp('kos');
   }
   return findExp('belanja');
 }

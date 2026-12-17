@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { getMapboxToken, mapboxReverseGeocode } from '@/lib/mapbox';
 
 export interface FoodierateMenuItem {
   id: string;
@@ -111,6 +112,15 @@ async function reverseGeocodeArea(lat: number, lng: number): Promise<{ area: str
   }
 
   try {
+    const mbToken = getMapboxToken();
+    if (mbToken) {
+      const mb = await mapboxReverseGeocode(lat, lng, mbToken);
+      if (mb && mb.tokens.length > 0) {
+        geoAreaCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, area: mb.area, tokens: mb.tokens });
+        return mb;
+      }
+    }
+
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=id`,
       {

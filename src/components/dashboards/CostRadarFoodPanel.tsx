@@ -657,7 +657,7 @@ export default function CostRadarFoodPanel({
               {resolvedArea && (
                 <div className="text-[11px] text-gray-600 bg-gray-50 border border-gray-200 rounded-lg px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    Lokasi terdeteksi: <strong>{resolvedArea}</strong> (Sumber: {placeSource === 'google-places' ? 'Google Places API' : 'OpenStreetMap'})
+                    Lokasi terdeteksi: <strong>{resolvedArea}</strong> (Sumber: {placeSource === 'mapbox' ? 'Mapbox' : placeSource === 'google-places' ? 'Google Places API' : 'OpenStreetMap'})
                   </span>
                   <span className="text-[10px] text-gray-500">
                     Jika meleset (VPN/PC), ketik kecamatan/kota Anda di kolom cari.

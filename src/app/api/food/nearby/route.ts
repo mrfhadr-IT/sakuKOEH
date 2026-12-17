@@ -1,4 +1,11 @@
 import { NextResponse } from 'next/server';
+import {
+  getMapboxToken,
+  haversineKm,
+  mapboxForwardGeocode,
+  mapboxReverseGeocode,
+  mapboxSearchNearbyFood,
+} from '@/lib/mapbox';
 
 export interface NearbyPlaceItem {
   id: string;
@@ -21,19 +28,7 @@ export interface NearbyPlaceItem {
   menuMatched?: boolean;
 }
 
-// ─── Utility ─────────────────────────────────────────────────────────────────
-
-function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-  const R = 6371;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLon = ((lon2 - lon1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) *
-      Math.cos((lat2 * Math.PI) / 180) *
-      Math.sin(dLon / 2) ** 2;
-  return Number((R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
-}
+// ─── Utility (haversineKm diimpor dari @/lib/mapbox) ─────────────────────────
 
 function mapPriceLevel(
   level: number | undefined,
@@ -244,6 +239,7 @@ export async function GET(request: Request) {
     return NextResponse.json(cached.payload);
   }
 
+  const mapboxToken = getMapboxToken();
   const googleKey = process.env.GOOGLE_MAPS_API_KEY;
 
   try {
@@ -253,7 +249,16 @@ export async function GET(request: Request) {
 
     // ── 1. Geocode manual query → coords ──────────────────────────────────────
     if ((Number.isNaN(lat) || Number.isNaN(lng)) && query) {
-      if (googleKey) {
+      if (mapboxToken) {
+        const mbGeo = await mapboxForwardGeocode(query, mapboxToken);
+        if (mbGeo) {
+          lat = mbGeo.lat;
+          lng = mbGeo.lng;
+          resolvedArea = mbGeo.resolvedArea;
+        }
+      }
+
+      if ((Number.isNaN(lat) || Number.isNaN(lng)) && googleKey) {
         const geoRes = await fetch(
           `https://maps.googleapis.com/maps/api/geocode/json?address=${encodeURIComponent(query)}&region=id&key=${googleKey}`,
           { signal: AbortSignal.timeout(8000) }
@@ -265,7 +270,7 @@ export async function GET(request: Request) {
           lng = loc.lng;
           resolvedArea = geoJson.results[0].formatted_address || query;
         }
-      } else {
+      } else if (Number.isNaN(lat) || Number.isNaN(lng)) {
         // Nominatim — force Indonesia results
         try {
           const nomRes = await fetch(
@@ -326,40 +331,110 @@ export async function GET(request: Request) {
       return NextResponse.json({
         places: [],
         resolvedArea,
-        source: googleKey ? 'google-places' : 'openstreetmap',
+        source: mapboxToken ? 'mapbox' : googleKey ? 'google-places' : 'openstreetmap',
         message: 'Lokasi tidak ditemukan. Coba masukkan nama kota atau kecamatan yang lebih spesifik.',
       });
     }
 
     // ── 2. Reverse-geocode for display label (GPS path only) ──────────────────
     if (!query) {
-      try {
-        const revRes = await fetch(
-          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=id`,
-          {
-            headers: { 'User-Agent': 'sakuKOEH-App/1.0', Accept: 'application/json' },
-            signal: AbortSignal.timeout(5000),
-          }
-        );
-        if (revRes.ok) {
-          const revJson = await revRes.json();
-          const a = revJson?.address || {};
-          const parts = [
-            a.suburb || a.village || a.city_district || a.district,
-            a.city || a.town || a.county,
-          ].filter(Boolean);
-          if (parts.length > 0) resolvedArea = parts.join(', ');
+      let reversed = false;
+      if (mapboxToken) {
+        const mbRev = await mapboxReverseGeocode(lat, lng, mapboxToken);
+        if (mbRev?.area) {
+          resolvedArea = mbRev.area;
+          reversed = true;
         }
-      } catch {
-        // keep 'Lokasi Anda'
+      }
+      if (!reversed) {
+        try {
+          const revRes = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=id`,
+            {
+              headers: { 'User-Agent': 'sakuKOEH-App/1.0', Accept: 'application/json' },
+              signal: AbortSignal.timeout(5000),
+            }
+          );
+          if (revRes.ok) {
+            const revJson = await revRes.json();
+            const a = revJson?.address || {};
+            const parts = [
+              a.suburb || a.village || a.city_district || a.district,
+              a.city || a.town || a.county,
+            ].filter(Boolean);
+            if (parts.length > 0) resolvedArea = parts.join(', ');
+          }
+        } catch {
+          // keep 'Lokasi Anda'
+        }
       }
     }
 
     let places: NearbyPlaceItem[] = [];
-    let sourceName = 'openstreetmap';
+    let sourceName = mapboxToken ? 'mapbox' : 'openstreetmap';
 
-    // ── 3A. Google Places API ─────────────────────────────────────────────────
-    if (googleKey) {
+    // ── 3A. Mapbox Search Box API (Primary) ───────────────────────────────────
+    if (mapboxToken) {
+      sourceName = 'mapbox';
+      const dishKeywords = menuQuery ? extractDishKeywords(menuQuery) : [];
+      const pois = await mapboxSearchNearbyFood({
+        lat,
+        lng,
+        foodType,
+        menuQuery,
+        maxRadiusKm: 15,
+        token: mapboxToken,
+      });
+
+      // Terapkan perluasan bertahap 3 km -> 7 km -> 15 km
+      let selected = pois.filter((p) => p.distanceKm <= 3);
+      if (selected.length < 5) selected = pois.filter((p) => p.distanceKm <= 7);
+      if (selected.length < 5) selected = pois;
+
+      const priceInfo = mapPriceLevel(undefined, maxBudget);
+      places = selected.map((poi) => {
+        const hay = `${poi.name} ${poi.cuisine ?? ''}`.toLowerCase();
+        const isMenuMatched =
+          dishKeywords.length > 0 && dishKeywords.some((k) => hay.includes(k));
+        return {
+          id: poi.id,
+          name: poi.name,
+          address: poi.address,
+          lat: poi.lat,
+          lng: poi.lng,
+          distanceKm: poi.distanceKm,
+          rating: null,
+          userRatingsTotal: null,
+          priceLevel: null,
+          priceEstimateLabel: priceInfo.label,
+          isOpenNow: null,
+          openingHoursText: null,
+          cuisine: poi.cuisine,
+          photoUrl: null,
+          mapsUrl: poi.mapsUrl,
+          reason: isMenuMatched
+            ? `Cocok dengan menu "${menuQuery}" • berjarak ${poi.distanceKm} km dari lokasi Anda.`
+            : `Berjarak ${poi.distanceKm} km dari lokasi Anda${poi.cuisine ? ` (${poi.cuisine})` : ''}.`,
+          fitsBudget: null,
+          menuMatched: isMenuMatched,
+        };
+      });
+
+      if (places.length === 0) {
+        const payload = {
+          places: [],
+          resolvedArea,
+          coordinates: { lat, lng },
+          source: sourceName,
+          menuQuery: menuQuery || null,
+          menuMatchedCount: 0,
+          message: `Belum ada data tempat makan dalam radius 15 km dari ${resolvedArea} di Mapbox. Coba nama kecamatan yang lebih spesifik.`,
+        };
+        nearbyCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, payload });
+        return NextResponse.json(payload);
+      }
+    } else if (googleKey) {
+      // ── 3B. Google Places API (Fallback bila Mapbox belum diisi) ──────────
       sourceName = 'google-places';
       const keywordMap: Record<string, string> = {
         all: 'makanan warung restoran',

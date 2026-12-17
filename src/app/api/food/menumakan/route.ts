@@ -1,4 +1,10 @@
 import { NextResponse } from 'next/server';
+import {
+  getMapboxToken,
+  mapboxForwardGeocode,
+  mapboxReverseGeocode,
+  mapboxSearchPoiByName,
+} from '@/lib/mapbox';
 
 export interface MenumakanItem {
   id: string;
@@ -93,6 +99,11 @@ async function fetchBrandMenus(slug: string, brandName: string): Promise<Omit<Me
 }
 
 async function geocodeArea(area: string): Promise<{ lat: number; lng: number; resolvedArea: string } | null> {
+  const mbToken = getMapboxToken();
+  if (mbToken) {
+    const mb = await mapboxForwardGeocode(area, mbToken);
+    if (mb) return { lat: mb.lat, lng: mb.lng, resolvedArea: mb.resolvedArea };
+  }
   try {
     const res = await fetch(
       `https://photon.komoot.io/api/?q=${encodeURIComponent(area)}&limit=1`,
@@ -117,6 +128,11 @@ async function geocodeArea(area: string): Promise<{ lat: number; lng: number; re
 }
 
 async function reverseArea(lat: number, lng: number): Promise<string | null> {
+  const mbToken = getMapboxToken();
+  if (mbToken) {
+    const mb = await mapboxReverseGeocode(lat, lng, mbToken);
+    if (mb?.area) return mb.area;
+  }
   try {
     const res = await fetch(
       `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}&accept-language=id`,
@@ -148,9 +164,32 @@ async function findNearbyBrandOutlets(
   brands: typeof BRAND_DIRECTORY
 ): Promise<Map<string, NearbyBrandMatch>> {
   const matches = new Map<string, NearbyBrandMatch>();
+  const mbToken = getMapboxToken();
+
   const checks = brands.slice(0, 6).map(async (brand) => {
     try {
       const q = brand.searchTerms[0];
+      if (mbToken) {
+        const mbResults = await mapboxSearchPoiByName({
+          query: q,
+          lat,
+          lng,
+          maxRadiusKm: 15,
+          limit: 5,
+          token: mbToken,
+        });
+        const best = mbResults.find((r) => r.name.toLowerCase().includes(q.toLowerCase()));
+        if (best) {
+          matches.set(brand.slug, {
+            outletName: best.name,
+            address: best.address,
+            distanceKm: best.distanceKm,
+            mapsUrl: best.mapsUrl,
+          });
+          return;
+        }
+      }
+
       const res = await fetch(
         `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lng}&limit=5`,
         {

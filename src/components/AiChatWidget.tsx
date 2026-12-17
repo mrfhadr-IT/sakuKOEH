@@ -906,14 +906,14 @@ export default function AiChatWidget() {
       {isOpen && (
         <div className="w-[calc(100vw-2rem)] sm:w-[380px] bg-white border border-gray-200 rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[580px]">
           {/* Header */}
-          <div className="bg-gray-900 text-white px-4 py-3 flex items-center justify-between">
+          <div className="bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white px-4 py-3 flex items-center justify-between">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-emerald-500 flex items-center justify-center">
+              <div className="w-8 h-8 rounded-xl bg-white/20 backdrop-blur-sm flex items-center justify-center">
                 <Bot className="w-5 h-5 text-white" />
               </div>
               <div>
                 <h3 className="text-sm font-bold leading-tight">Asisten AI sakuKOEH</h3>
-                <p className="text-[11px] text-emerald-300">
+                <p className="text-[11px] text-indigo-100">
                   {learnedQAs.length + learnedCategories.length > 0
                     ? `CS • Voice • Scan • 🧠 ${learnedQAs.length + learnedCategories.length} pola dipelajari`
                     : 'CS • Voice • Scan Struk Foto'}
@@ -1202,16 +1202,16 @@ export default function AiChatWidget() {
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-label="Buka Asisten AI sakuKOEH"
-        className="min-h-[44px] group flex items-center gap-2.5 bg-gray-900 hover:bg-emerald-600 text-white px-4 py-2.5 rounded-full shadow-lg transition-all"
+        className="min-h-[44px] group flex items-center gap-2.5 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] hover:from-[#5558E8] hover:to-[#7C3AED] text-white px-4 py-2.5 rounded-full shadow-lg shadow-indigo-500/30 transition-all active:scale-95"
       >
         <span className="relative flex items-center justify-center">
           {isOpen ? <X className="w-5 h-5" /> : <MessageSquare className="w-5 h-5" />}
           {!isOpen && (
-            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-emerald-400 rounded-full ring-2 ring-gray-900" />
+            <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#10B981] rounded-full ring-2 ring-white" />
           )}
         </span>
         <span className="text-xs font-bold flex items-center gap-1">
-          <Sparkles className="w-3.5 h-3.5 text-emerald-300" />
+          <Sparkles className="w-3.5 h-3.5 text-indigo-100" />
           {isOpen ? 'Tutup AI' : 'Tanya AI'}
         </span>
       </button>

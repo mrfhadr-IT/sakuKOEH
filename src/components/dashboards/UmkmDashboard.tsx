@@ -8,6 +8,8 @@ import { formatRupiah } from '@/lib/finance/format';
 import CoreOverview from './CoreOverview';
 import UmkmStitchSuite, { type PosSaleLog, type UmkmMenuItem } from './UmkmStitchSuite';
 import UmkmHppStudio from './UmkmHppStudio';
+import { AnimatePresence, motion } from 'framer-motion';
+import { MotionButton, MotionCard, SAKU_EASE } from '@/components/ui/MotionPrimitives';
 import { Calculator, Package, Receipt, Plus, CheckCircle2, Trash2, Pencil, Download, FileText, BarChart3, Wallet, Wrench, LayoutGrid, Coffee } from 'lucide-react';
 
 interface StockItem {
@@ -354,25 +356,25 @@ export default function UmkmDashboard() {
   }, []);
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
+    <div className="max-w-6xl mx-auto space-y-5">
       {/* Header Terpadu UMKM */}
-      <div className="bg-white rounded-2xl border border-emerald-200 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <MotionCard hoverLift={false} className="rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-              PROFIL UMKM • sakuKOEH Bisnis
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1 rounded-full">
+              PROFIL UMKM • SakuKOEH Bisnis
             </span>
             <Link
               href="/pilih-kategori"
-              className="text-[11px] font-semibold text-gray-500 hover:text-emerald-700 underline"
+              className="text-[11px] font-semibold text-slate-500 hover:text-indigo-700 underline"
             >
               Ganti Mode
             </Link>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1.5">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5">
             Selamat datang, Pemilik Usaha
           </h1>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             Pantau omzet kasir, laba rugi, arus kas, HPP, dan stok bahan baku dalam satu ruang kerja terstruktur.
           </p>
         </div>
@@ -380,11 +382,11 @@ export default function UmkmDashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/laporan"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-800"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800"
           >
-            <Download className="w-3.5 h-3.5" /> Ekspor Laporan
+            <Download className="w-3.5 h-3.5 text-indigo-600" /> Ekspor Laporan
           </Link>
-          <button
+          <MotionButton
             type="button"
             onClick={() => {
               if (activeSection !== 'ringkasan' && activeSection !== 'semua') {
@@ -392,11 +394,11 @@ export default function UmkmDashboard() {
               }
               setInvoiceModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-800"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800"
           >
-            <FileText className="w-3.5 h-3.5" /> Buat Invoice Supplier
-          </button>
-          <button
+            <FileText className="w-3.5 h-3.5 text-indigo-600" /> Buat Invoice Supplier
+          </MotionButton>
+          <MotionButton
             type="button"
             onClick={() => {
               if (activeSection !== 'ringkasan' && activeSection !== 'semua') {
@@ -404,71 +406,57 @@ export default function UmkmDashboard() {
               }
               setPosModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-sm"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] hover:from-[#5558E8] hover:to-[#7C3AED] text-white text-xs font-bold shadow-md shadow-indigo-500/20"
           >
             <Plus className="w-4 h-4" /> Tambah Penjualan / Kasir
-          </button>
+          </MotionButton>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Navigasi Tab Terstruktur */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-1.5 shadow-sm grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-        <button
-          type="button"
-          onClick={() => setActiveSection('ringkasan')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'ringkasan'
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <BarChart3 className="w-3.5 h-3.5" /> Ringkasan Bisnis
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('kalkulator')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'kalkulator'
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <Calculator className="w-3.5 h-3.5" /> Kalkulator HPP
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('keuangan')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'keuangan'
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <Wallet className="w-3.5 h-3.5" /> Kas &amp; Anggaran
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('operasional')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'operasional'
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <Wrench className="w-3.5 h-3.5" /> Menu, Stok &amp; Utang
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('semua')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all col-span-2 sm:col-span-1 ${
-            activeSection === 'semua'
-              ? 'bg-emerald-700 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <LayoutGrid className="w-3.5 h-3.5" /> Semua
-        </button>
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-1.5 shadow-[0_4px_20px_-6px_rgba(15,23,42,0.05)] grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        {[
+          { id: 'ringkasan' as const, label: 'Ringkasan Bisnis', Icon: BarChart3 },
+          { id: 'kalkulator' as const, label: 'Kalkulator HPP', Icon: Calculator },
+          { id: 'keuangan' as const, label: 'Kas & Anggaran', Icon: Wallet },
+          { id: 'operasional' as const, label: 'Menu, Stok & Utang', Icon: Wrench },
+          { id: 'semua' as const, label: 'Semua', Icon: LayoutGrid },
+        ].map((tab) => {
+          const TabIcon = tab.Icon;
+          const isActive = activeSection === tab.id;
+          return (
+            <MotionButton
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSection(tab.id)}
+              className={`relative min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                tab.id === 'semua' ? 'col-span-2 sm:col-span-1' : ''
+              } ${isActive ? 'text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="umkm-tab-pill"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] shadow-sm shadow-indigo-500/20"
+                  aria-hidden="true"
+                />
+              )}
+              <TabIcon className="relative z-10 w-3.5 h-3.5" />
+              <span className="relative z-10 truncate">{tab.label}</span>
+            </MotionButton>
+          );
+        })}
       </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeSection}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.24, ease: SAKU_EASE }}
+          className="space-y-5"
+        >
 
       {(activeSection === 'ringkasan' || activeSection === 'semua') && (
         <UmkmStitchSuite
@@ -506,8 +494,8 @@ export default function UmkmDashboard() {
           category="umkm"
           title="Dashboard UMKM & Usaha"
           subtitle="Kelola kas usaha, kategori transaksi, stok bahan baku, dan perhitungan HPP."
-          heroGradient="bg-gradient-to-r from-emerald-600 to-teal-700"
-          accentBg="bg-emerald-600"
+          heroGradient="bg-gradient-to-br from-[#6366F1] via-[#7C3AED] to-[#8B5CF6]"
+          accentBg="bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"
           cats={dompetku.cats}
           incCats={dompetku.incCats}
           tx={dompetku.tx}
@@ -892,6 +880,8 @@ export default function UmkmDashboard() {
         </div>
       </div>
       )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

@@ -336,30 +336,30 @@ export default function CostRadarFoodPanel({
   return (
     <div className="space-y-4">
       {/* Banner Anggaran Makanan Dinamis */}
-      <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 space-y-1.5">
+      <div className="rounded-2xl bg-gradient-to-r from-indigo-50 via-violet-50/60 to-blue-50/70 border border-indigo-200/80 p-4 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-extrabold text-emerald-900 uppercase tracking-wider">
+          <span className="text-xs font-extrabold text-indigo-900 uppercase tracking-wider">
             Rekomendasi Makanan Hemat
           </span>
-          <span className="text-xs font-bold text-emerald-800 bg-white px-2.5 py-1 rounded-full border border-emerald-200 tabular-nums">
+          <span className="text-xs font-bold text-indigo-700 bg-white px-2.5 py-1 rounded-full border border-indigo-200 tabular-nums">
             Sisa Harian: {formatRupiah(budgetCtx.remainingToday)}
           </span>
         </div>
-        <p className="text-xs text-emerald-900">{budgetCtx.statusMessage}</p>
-        <p className="text-[11px] text-emerald-800 tabular-nums">
+        <p className="text-xs text-slate-700">{budgetCtx.statusMessage}</p>
+        <p className="text-[11px] text-indigo-700 font-medium tabular-nums">
           Batas harian: {formatRupiah(budgetCtx.dailyLimit)} • Pengeluaran hari ini: {formatRupiah(budgetCtx.spentToday)}
         </p>
       </div>
 
       {/* 3 Tabs */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-gray-100 p-1.5 rounded-xl">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 bg-slate-100 p-1.5 rounded-2xl">
         <button
           type="button"
           onClick={() => setActiveTab('resep')}
-          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] ${
             activeTab === 'resep'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-gray-700 hover:bg-white/70 hover:text-gray-900'
+              ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-sm'
+              : 'text-slate-700 hover:bg-white/80 hover:text-slate-900'
           }`}
         >
           <Utensils className="w-4 h-4" aria-hidden="true" />
@@ -368,10 +368,10 @@ export default function CostRadarFoodPanel({
         <button
           type="button"
           onClick={() => setActiveTab('tempat')}
-          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] ${
             activeTab === 'tempat'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-gray-700 hover:bg-white/70 hover:text-gray-900'
+              ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-sm'
+              : 'text-slate-700 hover:bg-white/80 hover:text-slate-900'
           }`}
         >
           <MapPin className="w-4 h-4" aria-hidden="true" />
@@ -383,10 +383,10 @@ export default function CostRadarFoodPanel({
             setActiveTab('foodierate');
             if (frItems.length === 0 && !frLoading) fetchFoodierate();
           }}
-          className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all active:scale-[0.98] ${
             activeTab === 'foodierate'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-gray-700 hover:bg-white/70 hover:text-gray-900'
+              ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-sm'
+              : 'text-slate-700 hover:bg-white/80 hover:text-slate-900'
           }`}
         >
           <Tag className="w-4 h-4" aria-hidden="true" />
@@ -535,7 +535,7 @@ export default function CostRadarFoodPanel({
               type="button"
               onClick={handleUseGeolocation}
               disabled={loadingPlaces}
-              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex-shrink-0 disabled:opacity-50"
+              className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] hover:from-[#5558E8] hover:to-[#7C3AED] text-white text-xs font-bold rounded-xl flex-shrink-0 disabled:opacity-50 shadow-sm active:scale-[0.98]"
             >
               <Navigation className="w-4 h-4" aria-hidden="true" />
               Gunakan Lokasi Saya

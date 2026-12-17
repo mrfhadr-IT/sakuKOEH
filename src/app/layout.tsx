@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import AiChatWidget from '@/components/AiChatWidget';
 import { AuthProvider } from '@/lib/firebase/AuthContext';
+import { AppMotionProvider } from '@/components/ui/MotionPrimitives';
 
 export const metadata: Metadata = {
   title: { default: 'SakuKOEH', template: '%s | SakuKOEH' },
@@ -14,7 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: '#059669',
+  themeColor: '#6366F1',
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -25,8 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       </head>
       <body className="font-sans" suppressHydrationWarning>
         <AuthProvider>
-          {children}
-          <AiChatWidget />
+          <AppMotionProvider>
+            {children}
+            <AiChatWidget />
+          </AppMotionProvider>
         </AuthProvider>
       </body>
     </html>

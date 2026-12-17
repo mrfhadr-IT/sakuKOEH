@@ -7,6 +7,7 @@ import { getCategoryConfig } from '@/lib/constants/categories';
 import { getJakartaDateParts } from '@/lib/finance/engine';
 import { analyzeCategoryBudgets } from '@/lib/finance/smart-category';
 import ContextualLiteracyCard from '@/components/literacy/ContextualLiteracyCard';
+import { MotionCard, MotionStaggerGroup, MotionStaggerItem } from '@/components/ui/MotionPrimitives';
 import { PieChart, Plus, Pencil, Trash2, Check, X, AlertTriangle, ArrowRightLeft } from 'lucide-react';
 
 export default function Budget() {
@@ -90,20 +91,20 @@ export default function Budget() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl mx-auto space-y-6">
       {/* Header */}
-      <div>
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+      <MotionCard hoverLift={false} className="rounded-3xl p-5">
+        <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
           Anggaran Mode {catConfig.label}
         </span>
-        <h1 className="text-2xl font-extrabold text-gray-900 flex items-center gap-2">
-          <PieChart className="w-6 h-6 text-emerald-600" />
+        <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2 mt-1">
+          <PieChart className="w-6 h-6 text-indigo-600" />
           Kelola Budget
         </h1>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-slate-500 mt-0.5">
           Tambah, ubah, atau kurangi batas anggaran per kategori beserta analisis kecepatan pemakaian.
         </p>
-      </div>
+      </MotionCard>
 
       {/* Ringkasan Total Budget */}
       <ContextualLiteracyCard
@@ -112,27 +113,33 @@ export default function Budget() {
         overspentCount={analyses.filter((a) => a.pct > 100).length}
       />
 
-      <div className="grid sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <p className="text-xs font-semibold text-gray-500">Total Anggaran</p>
-          <p className="text-2xl font-extrabold text-gray-900 mt-1">{formatRupiah(totalBudget)}</p>
-          <p className="text-xs text-gray-400 mt-1">{cats.length} kategori aktif</p>
-        </div>
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <p className="text-xs font-semibold text-gray-500">Total Terpakai</p>
-          <p className="text-2xl font-extrabold text-red-600 mt-1">{formatRupiah(totalSpent)}</p>
-          <p className="text-xs text-gray-400 mt-1">{totalPct}% dari total anggaran</p>
-        </div>
-        <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5">
-          <p className="text-xs font-semibold text-gray-500">Sisa Anggaran</p>
-          <p className={`text-2xl font-extrabold mt-1 ${remainingBudget >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
-            {formatRupiah(remainingBudget)}
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            {remainingBudget >= 0 ? 'Masih dalam batas aman' : 'Melebihi total anggaran!'}
-          </p>
-        </div>
-      </div>
+      <MotionStaggerGroup className="grid sm:grid-cols-3 gap-4">
+        <MotionStaggerItem>
+          <MotionCard className="p-5 h-full">
+            <p className="text-xs font-semibold text-slate-500">Total Anggaran</p>
+            <p className="text-2xl font-extrabold text-slate-900 mt-1 tabular-nums">{formatRupiah(totalBudget)}</p>
+            <p className="text-xs text-slate-400 mt-1">{cats.length} kategori aktif</p>
+          </MotionCard>
+        </MotionStaggerItem>
+        <MotionStaggerItem>
+          <MotionCard className="p-5 h-full">
+            <p className="text-xs font-semibold text-slate-500">Total Terpakai</p>
+            <p className="text-2xl font-extrabold text-red-600 mt-1 tabular-nums">{formatRupiah(totalSpent)}</p>
+            <p className="text-xs text-slate-400 mt-1 tabular-nums">{totalPct}% dari total anggaran</p>
+          </MotionCard>
+        </MotionStaggerItem>
+        <MotionStaggerItem>
+          <MotionCard className="p-5 h-full">
+            <p className="text-xs font-semibold text-slate-500">Sisa Anggaran</p>
+            <p className={`text-2xl font-extrabold mt-1 tabular-nums ${remainingBudget >= 0 ? 'text-[#10B981]' : 'text-red-600'}`}>
+              {formatRupiah(remainingBudget)}
+            </p>
+            <p className="text-xs text-slate-400 mt-1">
+              {remainingBudget >= 0 ? 'Masih dalam batas aman' : 'Melebihi total anggaran!'}
+            </p>
+          </MotionCard>
+        </MotionStaggerItem>
+      </MotionStaggerGroup>
 
       {/* Rekomendasi Pemindahan Alokasi Kategori (Phase 4) */}
       {transferSuccess && (

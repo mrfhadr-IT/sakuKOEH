@@ -6,6 +6,11 @@ import type { Category, IncCategory, Target, Transaction } from '@/hooks/useDomp
 import type { HouseholdBill } from './RumahTanggaBillsSuite';
 import { formatRupiah } from '@/lib/finance/format';
 import {
+  MotionCard,
+  MotionStaggerGroup,
+  MotionStaggerItem,
+} from '@/components/ui/MotionPrimitives';
+import {
   ArrowDownLeft,
   ArrowUpRight,
   CalendarDays,
@@ -188,45 +193,61 @@ export default function RumahTanggaOverviewSuite({
   return (
     <div className="space-y-5">
       {/* 1. 4 Kartu KPI Rumah Tangga */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Total Saldo Rumah Tangga</span>
-            <Wallet className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className="text-xl font-extrabold text-gray-900">{formatRupiah(totalSaldo)}</p>
-          <p className="text-[11px] text-gray-500">Akun Gabungan &amp; Operasional</p>
-        </div>
+      <MotionStaggerGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-1.5 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Total Saldo Rumah Tangga</span>
+              <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 inline-flex items-center justify-center">
+                <Wallet className="w-4 h-4" />
+              </span>
+            </div>
+            <p className="text-xl font-extrabold text-slate-900 tabular-nums">{formatRupiah(totalSaldo)}</p>
+            <p className="text-[11px] text-slate-500">Akun Gabungan &amp; Operasional</p>
+          </MotionCard>
+        </MotionStaggerItem>
 
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Pemasukan Bulan Ini</span>
-            <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-xl font-extrabold text-emerald-700">{formatRupiah(totalIn)}</p>
-          <p className="text-[11px] text-gray-500">Gaji &amp; sumber pendapatan bersama</p>
-        </div>
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-1.5 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Pemasukan Bulan Ini</span>
+              <span className="w-7 h-7 rounded-lg bg-emerald-50 text-[#10B981] inline-flex items-center justify-center">
+                <ArrowDownLeft className="w-4 h-4" />
+              </span>
+            </div>
+            <p className="text-xl font-extrabold text-[#10B981] tabular-nums">{formatRupiah(totalIn)}</p>
+            <p className="text-[11px] text-slate-500">Gaji &amp; sumber pendapatan bersama</p>
+          </MotionCard>
+        </MotionStaggerItem>
 
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Pengeluaran Terpakai</span>
-            <ArrowUpRight className="w-4 h-4 text-red-600" />
-          </div>
-          <p className="text-xl font-extrabold text-gray-900">{formatRupiah(totalOut)}</p>
-          <p className={`text-[11px] font-semibold ${usedPaguPct <= 85 ? 'text-emerald-700' : 'text-red-600'}`}>
-            Terpakai {usedPaguPct}% dari pagu
-          </p>
-        </div>
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-1.5 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Pengeluaran Terpakai</span>
+              <span className="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 inline-flex items-center justify-center">
+                <ArrowUpRight className="w-4 h-4" />
+              </span>
+            </div>
+            <p className="text-xl font-extrabold text-slate-900 tabular-nums">{formatRupiah(totalOut)}</p>
+            <p className={`text-[11px] font-semibold tabular-nums ${usedPaguPct <= 85 ? 'text-[#10B981]' : 'text-red-600'}`}>
+              Terpakai {usedPaguPct}% dari pagu
+            </p>
+          </MotionCard>
+        </MotionStaggerItem>
 
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Sisa Anggaran Bebas</span>
-            <CheckCircle2 className="w-4 h-4 text-indigo-600" />
-          </div>
-          <p className="text-xl font-extrabold text-gray-900">{formatRupiah(remainingFreeBudget)}</p>
-          <p className="text-[11px] text-gray-500">Siap dialokasikan ke dana darurat</p>
-        </div>
-      </div>
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-1.5 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Sisa Anggaran Bebas</span>
+              <span className="w-7 h-7 rounded-lg bg-violet-50 text-violet-600 inline-flex items-center justify-center">
+                <CheckCircle2 className="w-4 h-4" />
+              </span>
+            </div>
+            <p className="text-xl font-extrabold text-slate-900 tabular-nums">{formatRupiah(remainingFreeBudget)}</p>
+            <p className="text-[11px] text-slate-500">Siap dialokasikan ke dana darurat</p>
+          </MotionCard>
+        </MotionStaggerItem>
+      </MotionStaggerGroup>
 
       {/* 2. Anggota Rumah Tangga Aktif */}
       <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-3">

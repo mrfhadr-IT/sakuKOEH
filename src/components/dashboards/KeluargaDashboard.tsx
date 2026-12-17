@@ -8,6 +8,8 @@ import { formatRupiah } from '@/lib/finance/format';
 import CoreOverview from './CoreOverview';
 import RumahTanggaBillsSuite, { type HouseholdBill } from './RumahTanggaBillsSuite';
 import RumahTanggaOverviewSuite from './RumahTanggaOverviewSuite';
+import { AnimatePresence, motion } from 'framer-motion';
+import { MotionButton, MotionCard, SAKU_EASE } from '@/components/ui/MotionPrimitives';
 import { GraduationCap, CalendarCheck, ShieldCheck, CheckCircle2, Plus, Trash2, Pencil, CalendarDays, Wallet, LayoutGrid, Home } from 'lucide-react';
 
 const DEFAULT_CHILDREN: ChildSpp[] = [];
@@ -219,25 +221,25 @@ export default function KeluargaDashboard() {
   const [addExpenseModalOpen, setAddExpenseModalOpen] = useState(false);
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-5">
+    <div className="max-w-6xl mx-auto space-y-5">
       {/* Header Terpadu Mode Rumah Tangga */}
-      <div className="bg-white rounded-2xl border border-amber-200 p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <MotionCard hoverLift={false} className="rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-800 bg-amber-50 px-2.5 py-1 rounded-full">
-              PROFIL RUMAH TANGGA • sakuKOEH
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1 rounded-full">
+              PROFIL RUMAH TANGGA • SakuKOEH
             </span>
             <Link
               href="/pilih-kategori"
-              className="text-[11px] font-semibold text-gray-500 hover:text-amber-700 underline"
+              className="text-[11px] font-semibold text-slate-500 hover:text-indigo-700 underline"
             >
               Ganti Mode
             </Link>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900 mt-1.5">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 mt-1.5">
             Selamat datang di Keuangan Rumah Tangga
           </h1>
-          <p className="text-xs text-gray-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             Kelola anggaran bersama, anggota rumah tangga, kalender tagihan rutin, SPP anak, dan dana darurat.
           </p>
         </div>
@@ -245,11 +247,11 @@ export default function KeluargaDashboard() {
         <div className="flex flex-wrap items-center gap-2">
           <Link
             href="/budget"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-800"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800"
           >
             Atur Anggaran Bulanan
           </Link>
-          <button
+          <MotionButton
             type="button"
             onClick={() => {
               if (activeSection !== 'kalender' && activeSection !== 'semua') {
@@ -257,11 +259,11 @@ export default function KeluargaDashboard() {
               }
               setAddBillModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold"
           >
             <Plus className="w-3.5 h-3.5" /> Tagihan Rutin
-          </button>
-          <button
+          </MotionButton>
+          <MotionButton
             type="button"
             onClick={() => {
               if (activeSection !== 'ringkasan' && activeSection !== 'semua') {
@@ -269,71 +271,57 @@ export default function KeluargaDashboard() {
               }
               setAddExpenseModalOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold shadow-sm"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] hover:from-[#5558E8] hover:to-[#7C3AED] text-white text-xs font-bold shadow-md shadow-indigo-500/20"
           >
             <Plus className="w-4 h-4" /> Catat Pengeluaran
-          </button>
+          </MotionButton>
         </div>
-      </div>
+      </MotionCard>
 
       {/* Navigasi Tab Mode Rumah Tangga */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-1.5 shadow-sm grid grid-cols-2 sm:grid-cols-5 gap-1.5">
-        <button
-          type="button"
-          onClick={() => setActiveSection('ringkasan')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'ringkasan'
-              ? 'bg-amber-600 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <Home className="w-3.5 h-3.5" /> Ringkasan
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('kalender')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'kalender'
-              ? 'bg-amber-600 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <CalendarDays className="w-3.5 h-3.5" /> Kalender &amp; Tagihan
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('keuangan')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'keuangan'
-              ? 'bg-amber-600 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <Wallet className="w-3.5 h-3.5" /> Kas &amp; Anggaran
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('darurat')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'darurat'
-              ? 'bg-amber-600 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <ShieldCheck className="w-3.5 h-3.5" /> SPP &amp; Darurat
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('semua')}
-          className={`py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all col-span-2 sm:col-span-1 ${
-            activeSection === 'semua'
-              ? 'bg-amber-600 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <LayoutGrid className="w-3.5 h-3.5" /> Semua
-        </button>
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-1.5 shadow-[0_4px_20px_-6px_rgba(15,23,42,0.05)] grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+        {[
+          { id: 'ringkasan' as const, label: 'Ringkasan', Icon: Home },
+          { id: 'kalender' as const, label: 'Kalender & Tagihan', Icon: CalendarDays },
+          { id: 'keuangan' as const, label: 'Kas & Anggaran', Icon: Wallet },
+          { id: 'darurat' as const, label: 'SPP & Darurat', Icon: ShieldCheck },
+          { id: 'semua' as const, label: 'Semua', Icon: LayoutGrid },
+        ].map((tab) => {
+          const TabIcon = tab.Icon;
+          const isActive = activeSection === tab.id;
+          return (
+            <MotionButton
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSection(tab.id)}
+              className={`relative min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                tab.id === 'semua' ? 'col-span-2 sm:col-span-1' : ''
+              } ${isActive ? 'text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'}`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="keluarga-tab-pill"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] shadow-sm shadow-indigo-500/20"
+                  aria-hidden="true"
+                />
+              )}
+              <TabIcon className="relative z-10 w-3.5 h-3.5" />
+              <span className="relative z-10 truncate">{tab.label}</span>
+            </MotionButton>
+          );
+        })}
       </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeSection}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.24, ease: SAKU_EASE }}
+          className="space-y-5"
+        >
 
       {(activeSection === 'ringkasan' || activeSection === 'semua') && (
         <RumahTanggaOverviewSuite
@@ -372,8 +360,8 @@ export default function KeluargaDashboard() {
           category="keluarga"
           title="Dashboard Keuangan Rumah Tangga"
           subtitle="Kelola anggaran rumah tangga, kategori belanja, reminder SPP anak, dan dana darurat."
-          heroGradient="bg-gradient-to-r from-amber-500 to-orange-600"
-          accentBg="bg-amber-600"
+          heroGradient="bg-gradient-to-br from-[#6366F1] via-[#7C3AED] to-[#8B5CF6]"
+          accentBg="bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"
           cats={dompetku.cats}
           incCats={dompetku.incCats}
           tx={dompetku.tx}
@@ -583,6 +571,8 @@ export default function KeluargaDashboard() {
         </div>
       </div>
       )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

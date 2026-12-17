@@ -6,6 +6,7 @@ import { formatRupiah } from '@/lib/finance/format';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import { getJakartaDateParts } from '@/lib/finance/engine';
 import ContextualLiteracyCard from '@/components/literacy/ContextualLiteracyCard';
+import { MotionCard, MotionProgressBar } from '@/components/ui/MotionPrimitives';
 import {
   analyzeGoalFeasibility,
   evaluateRiskProfile,
@@ -158,20 +159,20 @@ export default function Targets() {
   };
 
   return (
-    <div className="p-4 sm:p-6 max-w-6xl mx-auto space-y-6">
+    <div className="max-w-6xl mx-auto space-y-6">
       {/* Header */}
-      <div>
-        <span className="text-xs font-semibold uppercase tracking-wider text-gray-500">
+      <MotionCard hoverLift={false} className="rounded-3xl p-5">
+        <span className="text-xs font-bold uppercase tracking-wider text-indigo-600">
           Target Menabung Mode {catConfig.label}
         </span>
-        <h1 className="text-2xl font-extrabold text-gray-900 flex items-center gap-2">
-          <TargetIcon className="w-6 h-6 text-emerald-600" />
-          Target Menabung & Smart Saving Advisor
+        <h1 className="text-2xl font-extrabold text-slate-900 flex items-center gap-2 mt-1">
+          <TargetIcon className="w-6 h-6 text-indigo-600" />
+          Target Menabung &amp; Smart Saving Advisor
         </h1>
-        <p className="text-sm text-gray-500">
+        <p className="text-sm text-slate-500 mt-0.5">
           Kelola target tabungan Anda sekaligus analisis kelayakan, profil risiko, simulasi skenario, dan solusi kesenjangan dana.
         </p>
-      </div>
+      </MotionCard>
 
       <ContextualLiteracyCard context="target" mode={category} />
 
@@ -225,9 +226,7 @@ export default function Targets() {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <div className="flex-1 h-2 bg-gray-100 rounded-full overflow-hidden">
-                      <div className="h-full bg-emerald-600 rounded-full" style={{ width: `${progress}%` }} />
-                    </div>
+                    <MotionProgressBar percent={progress} className="flex-1 h-2 bg-slate-100" />
                     <span className="text-xs font-bold text-gray-700">{progress}%</span>
                   </div>
 

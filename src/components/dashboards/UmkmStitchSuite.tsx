@@ -5,6 +5,12 @@ import Link from 'next/link';
 import type { Transaction } from '@/hooks/useDompetku';
 import { formatRupiah } from '@/lib/finance/format';
 import {
+  MotionCard,
+  MotionChartBar,
+  MotionStaggerGroup,
+  MotionStaggerItem,
+} from '@/components/ui/MotionPrimitives';
+import {
   AlertTriangle,
   ArrowRight,
   CalendarClock,
@@ -405,72 +411,82 @@ export default function UmkmStitchSuite({
       </div>
 
       {/* 3. 4 KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Omzet (Total Penjualan)</span>
-            <TrendingUp className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="text-xl font-extrabold text-gray-900">{formatRupiah(omzetTotal)}</p>
-          <p className="text-[11px] text-emerald-700 font-semibold">
-            {posLogs.length} transaksi kasir tercatat
-          </p>
-        </div>
+      <MotionStaggerGroup className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-2 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Omzet (Total Penjualan)</span>
+              <TrendingUp className="w-4 h-4 text-[#10B981]" />
+            </div>
+            <p className="text-xl font-extrabold text-slate-900 tabular-nums">{formatRupiah(omzetTotal)}</p>
+            <p className="text-[11px] text-[#10B981] font-semibold">
+              {posLogs.length} transaksi kasir tercatat
+            </p>
+          </MotionCard>
+        </MotionStaggerItem>
 
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Laba Kotor (Gross Profit)</span>
-            <ShoppingBag className="w-4 h-4 text-indigo-600" />
-          </div>
-          <p className="text-xl font-extrabold text-gray-900">{formatRupiah(labaKotor)}</p>
-          <p className="text-[11px] text-gray-600">
-            Margin <strong className="text-emerald-700">{grossMarginPct}%</strong> • Est. HPP {formatRupiah(estimatedHpp)}
-          </p>
-        </div>
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-2 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Laba Kotor (Gross Profit)</span>
+              <ShoppingBag className="w-4 h-4 text-indigo-600" />
+            </div>
+            <p className="text-xl font-extrabold text-slate-900 tabular-nums">{formatRupiah(labaKotor)}</p>
+            <p className="text-[11px] text-slate-600 tabular-nums">
+              Margin <strong className="text-[#10B981]">{grossMarginPct}%</strong> • Est. HPP {formatRupiah(estimatedHpp)}
+            </p>
+          </MotionCard>
+        </MotionStaggerItem>
 
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Laba Bersih (Net Profit)</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className={`text-xl font-extrabold ${labaBersih >= 0 ? 'text-gray-900' : 'text-red-600'}`}>
-            {formatRupiah(labaBersih)}
-          </p>
-          <p className="text-[11px] text-gray-600">
-            Margin Bersih <strong>{netMarginPct}%</strong> setelah beban
-          </p>
-        </div>
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-2 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Laba Bersih (Net Profit)</span>
+              <CheckCircle2 className="w-4 h-4 text-[#10B981]" />
+            </div>
+            <p className={`text-xl font-extrabold tabular-nums ${labaBersih >= 0 ? 'text-slate-900' : 'text-red-600'}`}>
+              {formatRupiah(labaBersih)}
+            </p>
+            <p className="text-[11px] text-slate-600 tabular-nums">
+              Margin Bersih <strong>{netMarginPct}%</strong> setelah beban
+            </p>
+          </MotionCard>
+        </MotionStaggerItem>
 
-        <div className="bg-white rounded-2xl border border-gray-200 p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-[11px] font-bold text-gray-500 uppercase">
-            <span>Total Beban Usaha</span>
-            <Package className="w-4 h-4 text-amber-600" />
-          </div>
-          <p className="text-xl font-extrabold text-gray-900">{formatRupiah(bebanUsaha)}</p>
-          <p className="text-[11px] text-gray-500">Operasional, bahan & utilitas</p>
-        </div>
-      </div>
+        <MotionStaggerItem>
+          <MotionCard className="p-4 space-y-2 h-full">
+            <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase">
+              <span>Total Beban Usaha</span>
+              <Package className="w-4 h-4 text-blue-600" />
+            </div>
+            <p className="text-xl font-extrabold text-slate-900 tabular-nums">{formatRupiah(bebanUsaha)}</p>
+            <p className="text-[11px] text-slate-500">Operasional, bahan &amp; utilitas</p>
+          </MotionCard>
+        </MotionStaggerItem>
+      </MotionStaggerGroup>
 
       {/* 4. Grid 2 Kolom: Kinerja Penjualan + Waterfall Laba Rugi | Menu Terlaris + Inventori Ringkas */}
       <div className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-8 space-y-6">
           {/* Kinerja Penjualan & Target Harian */}
-          <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">
+          <MotionCard hoverLift={false} className="rounded-3xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-extrabold text-gray-900">Kinerja Penjualan & Target Harian</h3>
-                <p className="text-xs text-gray-500">
+                <h3 className="text-sm font-extrabold text-slate-900">Kinerja Penjualan &amp; Target Harian</h3>
+                <p className="text-xs text-slate-500 tabular-nums">
                   Grafik omzet realisasi vs target {formatRupiah(dailyTarget)}/hari
                 </p>
               </div>
-              <div className="flex items-center gap-1 bg-gray-100 p-1 rounded-xl text-xs font-bold">
+              <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs font-bold">
                 {(['Harian', 'Mingguan', 'Bulanan'] as const).map((p) => (
                   <button
                     key={p}
                     type="button"
                     onClick={() => setChartPeriod(p)}
-                    className={`px-2.5 py-1 rounded-lg transition-all ${
-                      chartPeriod === p ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-600'
+                    className={`px-2.5 py-1 rounded-lg transition-all active:scale-95 ${
+                      chartPeriod === p
+                        ? 'bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white shadow-sm'
+                        : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
                     {p}
@@ -480,28 +496,29 @@ export default function UmkmStitchSuite({
             </div>
 
             {/* Bar Chart dengan Garis Target */}
-            <div className="relative h-44 pt-4 pb-2 flex items-end gap-2 sm:gap-4 border-b border-gray-100">
+            <div className="relative h-44 pt-4 pb-2 flex items-end gap-2 sm:gap-4 border-b border-slate-100">
               <div
-                className="absolute left-0 right-0 border-t-2 border-dashed border-emerald-400 pointer-events-none"
+                className="absolute left-0 right-0 border-t-2 border-dashed border-indigo-400 pointer-events-none"
                 style={{ bottom: `${Math.min(95, (dailyTarget / maxChartVal) * 100)}%` }}
               >
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 rounded">
+                <span className="text-[10px] font-bold text-indigo-700 bg-indigo-50 px-1.5 rounded">
                   Target
                 </span>
               </div>
               {chartBars.map((b, idx) => {
                 const hPct = Math.max(6, Math.round((b.value / maxChartVal) * 100));
                 return (
-                  <div key={idx} className="flex-1 flex flex-col items-center justify-end h-full gap-1">
-                    <span className="text-[10px] font-semibold text-gray-600 hidden sm:inline">
+                  <div key={`${chartPeriod}-${idx}`} className="flex-1 flex flex-col items-center justify-end h-full gap-1">
+                    <span className="text-[10px] font-semibold text-slate-600 hidden sm:inline tabular-nums">
                       {b.value >= 1000 ? `${Math.round(b.value / 1000)}rb` : b.value}
                     </span>
-                    <div
-                      className="w-full max-w-[36px] rounded-t-lg bg-gradient-to-t from-emerald-700 to-emerald-400 transition-all"
-                      style={{ height: `${hPct}%` }}
+                    <MotionChartBar
+                      percent={hPct}
+                      delay={idx * 0.04}
+                      className="w-full max-w-[36px] rounded-t-lg bg-gradient-to-t from-[#6366F1] to-[#8B5CF6]"
                       title={`${b.label}: ${formatRupiah(b.value)}`}
                     />
-                    <span className="text-[10px] font-semibold text-gray-500 truncate max-w-full">
+                    <span className="text-[10px] font-semibold text-slate-500 truncate max-w-full">
                       {b.label}
                     </span>
                   </div>
@@ -511,31 +528,31 @@ export default function UmkmStitchSuite({
 
             <div className="grid grid-cols-3 gap-3 pt-1">
               <div>
-                <p className="text-[11px] text-gray-500">Item Terjual (POS)</p>
-                <p className="text-base font-extrabold text-gray-900">{totalQtySold} Item</p>
+                <p className="text-[11px] text-slate-500">Item Terjual (POS)</p>
+                <p className="text-base font-extrabold text-slate-900 tabular-nums">{totalQtySold} Item</p>
               </div>
               <div>
-                <p className="text-[11px] text-gray-500">Nilai Transaksi Rerata</p>
-                <p className="text-base font-extrabold text-gray-900">{formatRupiah(avgBasket)}</p>
+                <p className="text-[11px] text-slate-500">Nilai Transaksi Rerata</p>
+                <p className="text-base font-extrabold text-slate-900 tabular-nums">{formatRupiah(avgBasket)}</p>
               </div>
               <div>
-                <p className="text-[11px] text-gray-500">Pencapaian Omzet</p>
-                <p className="text-base font-extrabold text-emerald-700">{omzetProgressPct}%</p>
+                <p className="text-[11px] text-slate-500">Pencapaian Omzet</p>
+                <p className="text-base font-extrabold text-[#10B981] tabular-nums">{omzetProgressPct}%</p>
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-2 border-t border-gray-100 text-xs">
-              <label className="text-gray-600 font-medium">Sesuaikan Target Harian (Rp):</label>
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+              <label className="text-slate-600 font-medium">Sesuaikan Target Harian (Rp):</label>
               <input
                 type="number"
                 min="0"
                 step="50000"
                 value={dailyTarget}
                 onChange={(e) => setDailyTarget(Math.max(0, Number(e.target.value) || 0))}
-                className="w-36 px-2.5 py-1 bg-white text-gray-900 border border-gray-300 rounded-lg font-semibold text-right"
+                className="w-36 px-2.5 py-1 bg-white text-slate-900 border border-slate-200 rounded-lg font-semibold text-right tabular-nums"
               />
             </div>
-          </div>
+          </MotionCard>
 
           {/* Struktur Laba Rugi UMKM (Waterfall Breakdown) */}
           <div className="bg-white rounded-2xl border border-gray-200 p-5 shadow-sm space-y-4">

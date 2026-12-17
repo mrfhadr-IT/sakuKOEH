@@ -12,6 +12,8 @@ import CostRadarFoodPanel from './CostRadarFoodPanel';
 import PelajarStitchSuite from './PelajarStitchSuite';
 import PelajarOnboardingWizard from './PelajarOnboardingWizard';
 import ContextualLiteracyCard from '@/components/literacy/ContextualLiteracyCard';
+import { AnimatePresence, motion } from 'framer-motion';
+import { MotionButton, MotionCard, SAKU_EASE } from '@/components/ui/MotionPrimitives';
 import {
   AlertOctagon,
   AlertTriangle,
@@ -280,30 +282,30 @@ export default function PelajarDashboard() {
   return (
     <div className="max-w-6xl mx-auto space-y-5">
       {/* Header Mode Pelajar */}
-      <header className="bg-white rounded-2xl border border-gray-200 p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <MotionCard hoverLift={false} className="rounded-3xl p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-full">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-700 bg-indigo-50 border border-indigo-200/80 px-3 py-1 rounded-full">
               <GraduationCap className="w-3.5 h-3.5" aria-hidden="true" />
               <span>Mode Pelajar • SakuKOEH</span>
             </span>
             <Link
               href="/pilih-kategori"
-              className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-semibold text-gray-700 hover:text-emerald-700 underline px-1"
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center text-xs font-semibold text-slate-600 hover:text-indigo-700 underline px-1"
             >
               Ganti Mode
             </Link>
           </div>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-gray-900">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
             Keuangan Anak Kos &amp; Pelajar
           </h1>
-          <p className="text-xs sm:text-sm text-gray-600">
+          <p className="text-xs sm:text-sm text-slate-500">
             Cek batas belanja harian Anda dalam sekejap dan catat pengeluaran dengan cepat.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
+        <div className="flex flex-wrap items-center gap-2.5">
+          <MotionButton
             type="button"
             onClick={() => {
               setActiveSection('radar');
@@ -311,12 +313,12 @@ export default function PelajarDashboard() {
                 document.getElementById('pelajar-splitbill')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }, 80);
             }}
-            className="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 bg-white hover:bg-gray-50 text-xs font-bold text-gray-800"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800"
           >
-            <Users className="w-4 h-4 text-emerald-700" aria-hidden="true" />
+            <Users className="w-4 h-4 text-indigo-600" aria-hidden="true" />
             <span>Split Bill</span>
-          </button>
-          <button
+          </MotionButton>
+          <MotionButton
             type="button"
             onClick={() => {
               if (activeSection !== 'ringkasan' && activeSection !== 'semua') {
@@ -324,13 +326,13 @@ export default function PelajarDashboard() {
               }
               setTxModalOpen(true);
             }}
-            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
+            className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] hover:from-[#5558E8] hover:to-[#7C3AED] text-white text-xs font-bold shadow-md shadow-indigo-500/20"
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
             <span>Tambah Transaksi</span>
-          </button>
+          </MotionButton>
         </div>
-      </header>
+      </MotionCard>
 
       {/* Wizard Pengisian Awal 3 Langkah */}
       {showOnboarding && (
@@ -344,57 +346,49 @@ export default function PelajarDashboard() {
         />
       )}
 
-      {/* Navigasi Tab Mode Pelajar */}
-      <div className="bg-white rounded-2xl border border-gray-200 p-1.5 shadow-sm grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-        <button
-          type="button"
-          onClick={() => setActiveSection('ringkasan')}
-          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'ringkasan'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <GraduationCap className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-          <span>Ringkasan</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('radar')}
-          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'radar'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <Radar className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-          <span>Cost Radar &amp; Makan</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('keuangan')}
-          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'keuangan'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <Wallet className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-          <span>Kas &amp; Anggaran</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveSection('semua')}
-          className={`min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
-            activeSection === 'semua'
-              ? 'bg-emerald-600 text-white shadow-sm'
-              : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900'
-          }`}
-        >
-          <LayoutGrid className="w-4 h-4 flex-shrink-0" aria-hidden="true" />
-          <span>Tampilkan Semua</span>
-        </button>
+      {/* Navigasi Tab Mode Pelajar dengan Active Pill Animasi */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 p-1.5 shadow-[0_4px_20px_-6px_rgba(15,23,42,0.05)] grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+        {[
+          { id: 'ringkasan' as const, label: 'Ringkasan', Icon: GraduationCap },
+          { id: 'radar' as const, label: 'Cost Radar & Makan', Icon: Radar },
+          { id: 'keuangan' as const, label: 'Kas & Anggaran', Icon: Wallet },
+          { id: 'semua' as const, label: 'Tampilkan Semua', Icon: LayoutGrid },
+        ].map((tab) => {
+          const TabIcon = tab.Icon;
+          const isActive = activeSection === tab.id;
+          return (
+            <MotionButton
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveSection(tab.id)}
+              className={`relative min-h-[44px] py-2 px-3 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors ${
+                isActive ? 'text-white' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="pelajar-tab-pill"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] shadow-sm shadow-indigo-500/20"
+                  aria-hidden="true"
+                />
+              )}
+              <TabIcon className="relative z-10 w-4 h-4 flex-shrink-0" aria-hidden="true" />
+              <span className="relative z-10 truncate">{tab.label}</span>
+            </MotionButton>
+          );
+        })}
       </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={activeSection}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={{ duration: 0.24, ease: SAKU_EASE }}
+          className="space-y-5"
+        >
 
       {(activeSection === 'ringkasan' || activeSection === 'semua') && (
         <PelajarStitchSuite
@@ -425,8 +419,8 @@ export default function PelajarDashboard() {
           category="pelajar"
           title="Dashboard Pelajar & Mahasiswa"
           subtitle="Atur uang saku, kelola kategori pengeluaran, dan pantau anggaran bulanan."
-          heroGradient="bg-gradient-to-r from-emerald-600 to-teal-700"
-          accentBg="bg-emerald-600"
+          heroGradient="bg-gradient-to-br from-[#6366F1] via-[#7C3AED] to-[#8B5CF6]"
+          accentBg="bg-gradient-to-r from-[#6366F1] to-[#8B5CF6]"
           cats={cats}
           incCats={incCats}
           tx={tx}
@@ -449,18 +443,18 @@ export default function PelajarDashboard() {
         <div className="space-y-5">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Kartu 1: Pengaturan Batas Harian & Kewajiban Tetap */}
-            <div className="lg:col-span-5 bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-5 space-y-4">
+            <MotionCard hoverLift={false} className="lg:col-span-5 rounded-3xl p-5 space-y-4">
               <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-emerald-700 font-bold">
+                <div className="flex items-center gap-2 text-indigo-600 font-bold">
                   <CalendarClock className="w-5 h-5" aria-hidden="true" />
-                  <h2 className="text-sm sm:text-base text-gray-900 font-extrabold">
+                  <h2 className="text-sm sm:text-base text-slate-900 font-extrabold">
                     Pengaturan Batas Harian
                   </h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setForceOnboarding(true)}
-                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-xs font-bold text-emerald-700 hover:underline"
+                  className="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-xs font-bold text-indigo-600 hover:underline"
                 >
                   <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Wizard 3 Langkah</span>
@@ -520,37 +514,37 @@ export default function PelajarDashboard() {
                   </p>
                 )}
               </div>
-            </div>
+            </MotionCard>
 
             {/* Kartu 2 (Terpisah): Peringatan Pengeluaran Boros (Cost Radar) */}
-            <div className="lg:col-span-7 bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-5 space-y-4">
-              <div className="flex items-start gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center flex-shrink-0">
+            <MotionCard hoverLift={false} className="lg:col-span-7 rounded-3xl p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] text-white flex items-center justify-center flex-shrink-0 shadow-sm">
                   <Radar className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-extrabold text-gray-900">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
                     Cost Radar — Peringatan Pengeluaran
                   </h2>
-                  <p className="text-xs text-gray-600 mt-0.5">
+                  <p className="text-xs text-slate-500 mt-0.5">
                     Cost Radar memantau otomatis lonjakan pengeluaran atau transaksi kecil berulang dalam 7 hari terakhir.
                   </p>
                 </div>
               </div>
 
               {tx.length === 0 ? (
-                <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 flex items-start gap-3">
-                  <MinusCircle className="w-5 h-5 text-gray-600 flex-shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="text-xs text-gray-700 space-y-1">
-                    <p className="font-bold text-gray-900">Belum ada data</p>
+                <div className="bg-[#F8F9FC] border border-slate-200 rounded-2xl p-4 flex items-start gap-3">
+                  <MinusCircle className="w-5 h-5 text-slate-500 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                  <div className="text-xs text-slate-700 space-y-1">
+                    <p className="font-bold text-slate-900">Belum ada data</p>
                     <p>
                       Catat pengeluaran pertama Anda agar Cost Radar bisa mendeteksi potensi pemborosan lebih awal.
                     </p>
                   </div>
                 </div>
               ) : radarSignals.length === 0 ? (
-                <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 flex items-start gap-3">
-                  <CheckCircle2 className="w-5 h-5 text-emerald-700 flex-shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 flex items-start gap-3">
+                  <CheckCircle2 className="w-5 h-5 text-[#10B981] flex-shrink-0 mt-0.5" aria-hidden="true" />
                   <div className="text-xs text-emerald-900 space-y-1">
                     <p className="font-bold">Belum Ada Kebocoran Terdeteksi</p>
                     <p>Pola belanja 7 hari terakhir masih sesuai tempo anggaran Anda.</p>
@@ -561,7 +555,7 @@ export default function PelajarDashboard() {
                   {radarSignals.map((sig, i) => (
                     <div
                       key={i}
-                      className={`p-3 rounded-xl border text-xs flex items-start gap-2 ${
+                      className={`p-3 rounded-2xl border text-xs flex items-start gap-2 ${
                         sig.severity === 'danger'
                           ? 'bg-red-50 border-red-200 text-red-900'
                           : 'bg-amber-50 border-amber-200 text-amber-900'
@@ -578,37 +572,38 @@ export default function PelajarDashboard() {
               )}
 
               <ContextualLiteracyCard context="cost_radar" mode="pelajar" />
-            </div>
+            </MotionCard>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Kartu 3 (Terpisah): Rekomendasi Tempat Makan & Resep Hemat */}
-            <div className="lg:col-span-8 bg-white rounded-2xl border border-emerald-200 shadow-sm p-4 sm:p-5 space-y-4">
-              <div className="flex items-start gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center flex-shrink-0">
+            <MotionCard hoverLift={false} className="lg:col-span-8 rounded-3xl p-5 space-y-4">
+              <div className="flex items-start gap-3">
+                <div className="w-9 h-9 rounded-xl bg-blue-50 border border-blue-200/80 text-blue-600 flex items-center justify-center flex-shrink-0">
                   <Utensils className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-extrabold text-gray-900">
+                  <h2 className="text-sm sm:text-base font-extrabold text-slate-900">
                     Rekomendasi Tempat Makan &amp; Menu Hemat
                   </h2>
-                  <p className="text-xs text-gray-600 mt-0.5">
-                    Temukan resep hemat, lokasi tempat makan terdekat, serta daftar menu yang cocok dengan sisa jatah harian Anda.
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Temukan resep hemat, lokasi tempat makan terdekat (Mapbox), serta daftar menu yang cocok dengan sisa jatah harian Anda.
                   </p>
                 </div>
               </div>
 
               <CostRadarFoodPanel dailyLimit={dailyLimit.batasHarian} spentToday={spentToday} />
-            </div>
+            </MotionCard>
 
             {/* Kartu 4: Split Bill Teman */}
-            <div
+            <MotionCard
+              hoverLift={false}
               id="pelajar-splitbill"
-              className="lg:col-span-4 bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-5 space-y-4 h-fit"
+              className="lg:col-span-4 rounded-3xl p-5 space-y-4 h-fit"
             >
-              <div className="flex items-center gap-2 text-emerald-700 font-bold">
+              <div className="flex items-center gap-2 text-indigo-600 font-bold">
                 <Users className="w-5 h-5" aria-hidden="true" />
-                <h2 className="text-sm sm:text-base font-extrabold text-gray-900">Split Bill Teman</h2>
+                <h2 className="text-sm sm:text-base font-extrabold text-slate-900">Split Bill Teman</h2>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
                 <div className="min-w-0">
@@ -639,9 +634,9 @@ export default function PelajarDashboard() {
                 </div>
               </div>
 
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-center">
-                <p className="text-xs text-emerald-800 font-semibold">{billTitle || 'Patungan'}</p>
-                <p className="text-xl font-extrabold text-emerald-900 tabular-nums">
+              <div className="bg-gradient-to-br from-indigo-50 via-violet-50/70 to-blue-50/60 border border-indigo-200/80 rounded-2xl p-3.5 text-center">
+                <p className="text-xs text-indigo-700 font-semibold">{billTitle || 'Patungan'}</p>
+                <p className="text-xl font-extrabold text-slate-900 tabular-nums mt-0.5">
                   {billTotal > 0 ? `${formatRupiah(perPerson)} / orang` : 'Belum ada tagihan'}
                 </p>
               </div>
@@ -691,19 +686,21 @@ export default function PelajarDashboard() {
                   className="flex-1 min-h-[44px] min-w-0 px-3 py-2 text-xs bg-white text-gray-900 border border-gray-300 rounded-xl"
                   required
                 />
-                <button
+                <MotionButton
                   type="submit"
                   aria-label="Tambah teman patungan"
-                  className="min-h-[44px] min-w-[44px] px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold inline-flex items-center justify-center"
+                  className="min-h-[44px] min-w-[44px] px-3 py-2 bg-gradient-to-r from-[#6366F1] to-[#8B5CF6] hover:from-[#5558E8] hover:to-[#7C3AED] text-white rounded-xl text-xs font-semibold inline-flex items-center justify-center shadow-sm"
                 >
                   <Plus className="w-4 h-4" />
-                </button>
+                </MotionButton>
               </form>
               <ContextualLiteracyCard context="split_bill" mode="pelajar" />
-            </div>
+            </MotionCard>
           </div>
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

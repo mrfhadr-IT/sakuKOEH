@@ -27,6 +27,8 @@ import type { AppCategory } from '@/types/database';
 import { getCategoryConfig } from '@/lib/constants/categories';
 import { useAuth } from '@/lib/firebase/AuthContext';
 import { SAKU_EASE } from '@/components/ui/MotionPrimitives';
+import UserAvatar from '@/components/ui/UserAvatar';
+import { getGreetingName } from '@/lib/profile/profileHelpers';
 
 interface LegacyLayoutProps {
   children: ReactNode;
@@ -35,7 +37,7 @@ interface LegacyLayoutProps {
 export default function LegacyLayout({ children }: LegacyLayoutProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [quickSearch, setQuickSearch] = useState('');
@@ -73,7 +75,13 @@ export default function LegacyLayout({ children }: LegacyLayoutProps) {
 
   const catConfig = getCategoryConfig(activeCategory);
   const dashboardHref = catConfig.dashboardRoute;
-  const displayName = user?.displayName?.split(' ')[0] || 'Sobat SakuKOEH';
+  const fullName = profile?.full_name || user?.displayName || '';
+  const avatarUrl = profile?.avatar_url !== undefined ? profile.avatar_url : user?.photoURL ?? null;
+  const displayName = getGreetingName({
+    nickname: profile?.nickname,
+    fullName: profile?.full_name,
+    authDisplayName: user?.displayName,
+  });
 
   const isDashActive = pathname?.startsWith('/dashboard');
   const isTxActive = pathname === '/transaksi';
@@ -96,7 +104,7 @@ export default function LegacyLayout({ children }: LegacyLayoutProps) {
     else if (q.includes('target') || q.includes('tabung')) router.push('/target');
     else if (q.includes('lapor') || q.includes('pdf')) router.push('/laporan');
     else if (q.includes('literasi') || q.includes('kuis')) router.push('/literasi');
-    else if (q.includes('atur') || q.includes('telegram') || q.includes('akun')) router.push('/pengaturan');
+    else if (q.includes('atur') || q.includes('telegram') || q.includes('akun') || q.includes('profil')) router.push('/pengaturan');
     else router.push('/transaksi');
     setQuickSearch('');
   };
@@ -117,14 +125,21 @@ export default function LegacyLayout({ children }: LegacyLayoutProps) {
             <Link href={dashboardHref} className="md:hidden min-h-[44px] flex items-center flex-shrink-0">
               <Logo nameClassName="text-base" />
             </Link>
-            <div className="hidden md:block min-w-0">
-              <p className="text-sm font-extrabold text-slate-900 truncate">
-                Halo, {displayName}
-              </p>
-              <p className="text-[11px] font-medium text-slate-500 truncate">
-                {dateLabel || 'Ringkasan Keuangan'} • Mode {catConfig.label}
-              </p>
-            </div>
+            <Link
+              href="/pengaturan#profil"
+              title="Atur profil pengguna"
+              className="hidden md:flex items-center gap-2.5 min-w-0 group rounded-xl px-2 py-1 -ml-2 hover:bg-slate-100/80 transition-colors"
+            >
+              <UserAvatar name={fullName || displayName} avatarUrl={avatarUrl} size="sm" />
+              <div className="min-w-0">
+                <p className="text-sm font-extrabold text-slate-900 truncate group-hover:text-indigo-700 transition-colors">
+                  Halo, {displayName}
+                </p>
+                <p className="text-[11px] font-medium text-slate-500 truncate">
+                  {dateLabel || 'Ringkasan Keuangan'} • Mode {catConfig.label}
+                </p>
+              </div>
+            </Link>
           </div>
 
           {/* Center: Quick Search (Desktop) */}
@@ -307,15 +322,22 @@ export default function LegacyLayout({ children }: LegacyLayoutProps) {
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">Menu Lainnya &amp; Mode</h2>
-                  <p className="text-xs text-slate-500">Pilih halaman atau ubah mode akun Anda</p>
-                </div>
+                <Link
+                  href="/pengaturan#profil"
+                  onClick={() => setMoreOpen(false)}
+                  className="flex items-center gap-3 min-w-0"
+                >
+                  <UserAvatar name={fullName || displayName} avatarUrl={avatarUrl} size="md" />
+                  <div className="min-w-0">
+                    <h2 className="text-sm font-extrabold text-slate-900 truncate">Halo, {displayName}</h2>
+                    <p className="text-xs text-indigo-600 font-semibold truncate">Ketuk untuk atur profil</p>
+                  </div>
+                </Link>
                 <button
                   type="button"
                   onClick={() => setMoreOpen(false)}
                   aria-label="Tutup menu"
-                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100"
+                  className="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 flex-shrink-0"
                 >
                   <X className="w-5 h-5" />
                 </button>

@@ -51,6 +51,50 @@ export async function signOut() {
   await firebaseSignOut(auth);
 }
 
+/**
+ * Perbarui profil Firebase Auth (displayName & photoURL jika berupa URL standar)
+ * sekaligus metadata di Firestore (`users/{uid}`).
+ */
+export async function updateAccountProfile(params: {
+  full_name: string;
+  nickname?: string | null;
+  phone?: string | null;
+  bio?: string | null;
+  avatar_url?: string | null;
+}) {
+  const currentUser = auth.currentUser;
+  if (!currentUser) return null;
+
+  const trimmedName = params.full_name.trim() || currentUser.displayName || 'Pengguna';
+  const authUpdate: { displayName?: string; photoURL?: string | null } = {
+    displayName: trimmedName,
+  };
+
+  // Firebase Auth photoURL hanya menerima URL http(s) standar (bukan data URI/preset)
+  if (params.avatar_url === null) {
+    authUpdate.photoURL = '';
+  } else if (
+    typeof params.avatar_url === 'string' &&
+    /^https?:\/\//i.test(params.avatar_url) &&
+    params.avatar_url.length < 1800
+  ) {
+    authUpdate.photoURL = params.avatar_url;
+  }
+
+  await updateProfile(currentUser, authUpdate);
+  const { updateUserProfile } = await import('./db');
+  await updateUserProfile(currentUser.uid, {
+    full_name: trimmedName,
+    nickname: params.nickname?.trim() || null,
+    phone: params.phone?.trim() || null,
+    bio: params.bio?.trim() || null,
+    avatar_url: params.avatar_url ?? null,
+    email: currentUser.email ?? '',
+  });
+  await currentUser.reload().catch(() => {});
+  return auth.currentUser;
+}
+
 // ── Auth State ────────────────────────────────────────────────────────────────
 
 export function getCurrentUser(): Promise<User | null> {

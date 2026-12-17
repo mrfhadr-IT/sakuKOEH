@@ -37,6 +37,7 @@ const ALL_KEYS = [
   'sakukita.food.preferences',
   'sakukita.local_user',
   'sakukita.wa.config',
+  'sakukoeh.profile',
 ];
 
 export function clearAllLocalData() {

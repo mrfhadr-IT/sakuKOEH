@@ -53,17 +53,21 @@ function subCol(uid: string, colName: string) {
 
 export interface UserProfile {
   full_name: string;
+  nickname?: string | null;
   email: string;
+  phone?: string | null;
+  bio?: string | null;
   avatar_url?: string | null;
   active_category?: AppCategory | null;
   created_at?: Timestamp;
+  updated_at?: Timestamp;
 }
 
-export async function createUserProfile(uid: string, data: Omit<UserProfile, 'created_at'>) {
+export async function createUserProfile(uid: string, data: Omit<UserProfile, 'created_at' | 'updated_at'>) {
   const ref = userRef(uid);
   const snap = await getDoc(ref);
   if (!snap.exists()) {
-    await setDoc(ref, { ...data, created_at: serverTimestamp() });
+    await setDoc(ref, { ...data, created_at: serverTimestamp(), updated_at: serverTimestamp() });
   }
 }
 
@@ -73,7 +77,7 @@ export async function getUserProfile(uid: string): Promise<UserProfile | null> {
 }
 
 export async function updateUserProfile(uid: string, data: Partial<UserProfile>) {
-  await setDoc(userRef(uid), data as DocumentData, { merge: true });
+  await setDoc(userRef(uid), { ...data, updated_at: serverTimestamp() } as DocumentData, { merge: true });
 }
 
 // ── Kategori ──────────────────────────────────────────────────────────────────

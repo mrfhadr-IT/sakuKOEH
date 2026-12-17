@@ -40,8 +40,10 @@ import {
   readLocalProfile,
   writeLocalProfile,
 } from '@/lib/profile/profileHelpers';
+import { useSpatialMode } from '@/hooks/useSpatialMode';
 
 export default function Settings() {
+  const { toggle: toggleSpatial, enabled: spatialEnabled } = useSpatialMode();
   const router = useRouter();
   const { user, profile, loading: authLoading, refreshProfile } = useAuth();
   const { category, S, setS, setTx, setTargets } = useDompetku();
@@ -666,6 +668,44 @@ export default function Settings() {
             ⚠️ Ini akan menghapus <strong>seluruh data semua mode</strong> dari perangkat ini. Tidak bisa dikembalikan. Klik tombol sekali lagi untuk konfirmasi.
           </p>
         )}
+      </MotionCard>
+
+      {/* Spatial Mode Toggle */}
+      <MotionCard
+        hoverLift={false}
+        className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Sparkles className="w-4 h-4 text-teal-500" />
+            <h2 className="text-base font-extrabold text-slate-900">Spatial Mode (visionOS Glass)</h2>
+          </div>
+          <span className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
+            BETA
+          </span>
+        </div>
+        <p className="text-xs text-slate-500 leading-relaxed">
+          Tampilan kaca melayang 3D dengan latar ruang interaktif. Data keuangan asli kamu tetap tersambung.
+        </p>
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-semibold text-slate-700">
+            {spatialEnabled ? '✨ Spatial Mode Aktif' : 'Nonaktif'}
+          </span>
+          <button
+            type="button"
+            onClick={() => toggleSpatial()}
+            className={`relative w-12 h-6 rounded-full transition-colors duration-300 ${
+              spatialEnabled ? 'bg-teal-500' : 'bg-slate-200'
+            }`}
+            aria-pressed={spatialEnabled}
+          >
+            <span
+              className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow-sm transition-transform duration-300 ${
+                spatialEnabled ? 'translate-x-6' : 'translate-x-0.5'
+              }`}
+            />
+          </button>
+        </div>
       </MotionCard>
 
       {/* Hubungkan Telegram */}

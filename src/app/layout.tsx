@@ -3,6 +3,7 @@ import './globals.css';
 import AiChatWidget from '@/components/AiChatWidget';
 import { AuthProvider } from '@/lib/firebase/AuthContext';
 import { AppMotionProvider } from '@/components/ui/MotionPrimitives';
+import SpatialWrapper from '@/components/spatial/SpatialWrapper';
 
 export const metadata: Metadata = {
   title: { default: 'SakuKOEH', template: '%s | SakuKOEH' },
@@ -27,7 +28,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="font-sans" suppressHydrationWarning>
         <AuthProvider>
           <AppMotionProvider>
-            {children}
+            <SpatialWrapper>
+              {children}
+            </SpatialWrapper>
             <AiChatWidget />
           </AppMotionProvider>
         </AuthProvider>

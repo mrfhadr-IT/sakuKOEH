@@ -672,7 +672,7 @@ export default function AiChatWidget() {
     }
 
     return {
-      text: `Saya belum mengenali permintaan baru ini. Anda bisa langsung klik "✏️ Ajari AI" di bawah pesan ini supaya ke depannya saya otomatis paham dan bisa menjawab permintaan seperti "${text}".`,
+      text: `Saya belum mengenali permintaan ini secara lokal, sedang meminta bantuan AI...`,
       matched: false,
     };
   };
@@ -789,11 +789,17 @@ export default function AiChatWidget() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'unanswered', query: content, mode: activeCat }),
       }).catch(() => {});
+      // Tampilkan pesan yang lebih membantu daripada "tidak mengerti"
+      pushMessage('assistant', `Maaf, saya tidak bisa menjawab pertanyaan tersebut saat ini. Koneksi ke AI mungkin terputus. Coba lagi dalam beberapa detik, atau ajari saya lewat tombol "✏️ Ajari AI" di bawah pesan ini.`, {
+        queryForFeedback: content,
+        learnedBadge: undefined,
+      });
+    } else {
+      pushMessage('assistant', fallbackRes.text, {
+        queryForFeedback: content,
+        learnedBadge: fallbackRes.badge,
+      });
     }
-    pushMessage('assistant', fallbackRes.text, {
-      queryForFeedback: content,
-      learnedBadge: fallbackRes.badge,
-    });
   };
 
   const handleVoteHelpful = (msg: ChatMessage) => {

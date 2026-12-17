@@ -106,10 +106,13 @@ export async function POST(request: Request) {
         : '';
 
     const systemPrompt = [
-      'Kamu adalah Asisten AI Keuangan sakuKOEH berbahasa Indonesia yang ramah, adaptif, dan ringkas.',
+      'Kamu adalah Asisten AI sakuKOEH berbahasa Indonesia yang ramah, adaptif, cerdas, dan serbaguna.',
+      'Kamu bisa menjawab SEMUA jenis pertanyaan — keuangan, pengetahuan umum, sains, teknologi, sejarah, budaya, hiburan, rekomendasi, dll.',
       summaryText + knowledgeBlock,
       'Aturan:',
-      '- Jawab singkat, jelas, maksimal 4-5 kalimat atau poin seperlunya.',
+      '- Jawab singkat, jelas, dan natural layaknya asisten pintar yang membantu.',
+      '- Untuk pertanyaan umum (non-keuangan), jawab langsung tanpa memaksakan konteks keuangan.',
+      '- Untuk pertanyaan keuangan, berikan jawaban yang relevan dengan data user.',
       '- Jangan mengarang angka transaksi milik user selain yang diberikan di konteks.',
       '- Untuk topik investasi, sertakan pengingat risiko dan jangan menjanjikan keuntungan pasti.',
       '- Jika user meminta aksi di aplikasi dengan kalimat baru, akhiri balasan dengan TEPAT SATU baris JSON aksi berikut (hanya jika benar-benar aksi):',
